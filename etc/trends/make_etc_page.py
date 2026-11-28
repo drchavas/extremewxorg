@@ -27,6 +27,8 @@ def cut(a, b, new):
 
 
 # ------------------------------------------------------------------ head / header
+rep('<div class="alertbar">⚠ <b>Work in progress, site evolving rapidly! Check in regularly for updates/fixes.</b></div>',
+    '<div class="alertbar">⚠ <b>EXPERIMENTAL: still a work in progress, working through kinks.</b></div>')   # Dan, 2026-11-28
 rep('<title>Tropical Cyclone Climatology and Trends</title>',
     '<title>Extratropical Cyclone Climatology and Trends (draft)</title>')
 rep('<meta name="description" content="One-frame climatology, trend map, zonal trend profile and annual series of global tropical cyclone activity from IBTrACS.">',
@@ -44,8 +46,11 @@ cut('     Where tropical cyclones happen, where that is changing,',
   <div class="draftnote"><b>Draft.</b> Built from a preliminary global cyclone-track database
      (ERA5, 1980–2025) that has not yet been published or peer reviewed. Numbers may change.</div>
 ''')
-rep('<div class="hmeta dataupd">Data last updated 2026-10-27 13:57 UTC</div>',
-    '<div class="hmeta dataupd" id="dataupd"></div>')
+# the TC page's stamp changes with every data update (update_stamps.py), so match any date
+import re
+_m = re.findall(r'<div class="hmeta dataupd">Data last updated [^<]*</div>', s)
+assert len(_m) == 1, _m
+s = s.replace(_m[0], '<div class="hmeta dataupd" id="dataupd"></div>')
 rep('''  header{padding-bottom:10px}
 </style>''', '''  header{padding-bottom:10px}
   h1 .draft{font-size:12px;font-weight:700;letter-spacing:.06em;vertical-align:middle;

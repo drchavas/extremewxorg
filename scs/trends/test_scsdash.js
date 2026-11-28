@@ -590,6 +590,52 @@ const say=(l,ok,x)=>console.log((ok?'  ok   ':'  FAIL ')+l+(x?'  — '+x:''));
         /County/.test(X.w.document.getElementById('dashTitle').textContent),X.w.document.getElementById('dashTitle').textContent);
   }
 
+  console.log('\n--- tropical-cyclone rows (tcviewer.org data, coast-aware smoothing)');
+  {
+    const TB=boot('scsdash.html','#c=37019');      // Brunswick County, NC
+    await new Promise(r=>setTimeout(r,6000));
+    const tw=TB.w, tb=tw.document.getElementById('tcBody');
+    const tcRows=[...tb.querySelectorAll('tr')].filter(r=>r.querySelector('td.haz'));
+    say('two TC rows, wind and rain, under their own header',
+        tcRows.length===2&&/Tropical cyclones/.test(tb.querySelector('tr.grp').textContent),tcRows.length+' rows');
+    say('TC rows say "no trend" instead of drawing one',
+        tb.querySelectorAll('.bot.notrend').length===tb.querySelectorAll('.cell[data-h]').length && tb.querySelectorAll('.cell[data-h]').length>0 && !tb.querySelector('.bot.moves'),
+        tb.querySelectorAll('.bot.notrend').length+' of '+tb.querySelectorAll('.cell[data-h]').length);
+    // county rate re-derived straight from the data file, independent of the page
+    const T=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT,'data/tc_county.json.gz'))).toString());
+    const gi=T.counties.indexOf('37019'), m=T.meta, ns=m.year1-m.year0+1;
+    const own=[1,2,3].map(lv=>{ let n=0; for(let k=0;k<T.ci.length;k++)
+      if(T.ci[k]===gi && T.storms[T.si[k]][2]>=m.year0 && T.storms[T.si[k]][2]<=m.year1 && T.wl[k]>=lv) n++;
+      return n/ns; });
+    const D3=[0,1,2].map(ti=>JSON.parse(tw.eval(`tcSmoothDebug('37019','tcwind',${ti})`)));
+    say('Brunswick: the page\'s own-county wind rates equal storms/seasons from the file',
+        D3.every((d,ti)=>Math.abs(d.raw-own[ti])<1e-6),D3.map(d=>fmtv(d.raw)).join(' ')+' vs '+own.map(fmtv).join(' '));
+    // the coast-aware weighting, redone here from the neighbours the page reports
+    const redo=d=>{ const sc=d.c0+d.c1*d.km; let s=0,w=0;
+      for(const [v,k,c] of d.nb){ if(!isFinite(v)) continue;
+        const x=(c!=null&&d.km!=null)?(c-d.km)/sc:0, wt=k*Math.exp(-x*x/2); s+=wt*v; w+=wt; }
+      return s/w; };
+    say('coast-aware value = Gaussian x area weight x exp(-((c_j-c_i)/(25+0.25 c_i))^2/2), recomputed',
+        D3.every(d=>Math.abs(redo(d)-d.coast)<1e-5),D3.map(d=>fmtv(d.coast)+'/'+fmtv(redo(d))).join(' '));
+    say('the plain 2° average dilutes a coastal county several-fold at hurricane force; coast-aware does not',
+        D3[2].plain<D3[2].raw/4 && D3[2].coast>2*D3[2].plain,
+        'own '+fmtv(D3[2].raw)+', plain '+fmtv(D3[2].plain)+', coast '+fmtv(D3[2].coast));
+    const W=JSON.parse(tw.eval(`tcSmoothDebug('37183','tcwind',1)`));   // Wake (Raleigh), 139 km inland
+    say('an inland county is not lifted by the coast (Wake NC, 58+ mph: coast-aware below plain)',
+        W.km>100 && W.coast<W.plain, 'km '+W.km+', plain '+fmtv(W.plain)+', coast '+fmtv(W.coast));
+    say('the table cell shows the coast-aware value',
+        (()=>{ const c=tw.eval(`JSON.stringify(cellOf('tcwind',2))`); return Math.abs(JSON.parse(c).mean-D3[2].coast)<1e-6; })(),
+        tw.eval(`JSON.stringify(cellOf('tcwind',2))`));
+    const list=tb.querySelector('tr.tclist');
+    const links=[...list.querySelectorAll('a')].map(a=>a.getAttribute('href'));
+    say('the storm list links each storm to tcviewer.org on this county',
+        links.length>5 && links.every(h=>/^https:\/\/tcviewer\.org\/impacts\/\?storm=.+&county=37019$/.test(h)),
+        links.length+' links');
+    say('  and lists Florence 2018 (hurricane-force in Brunswick)',/Florence 2018/.test(list.textContent));
+    const ft=tw.document.body.innerHTML;
+    say('the footnote explains the coast-following average',/follows the coast/.test(ft));
+  }
+
   console.log('\n--- errors captured: '+errors.length);
   errors.forEach(e=>console.log('  '+e));
   process.exit(errors.length?1:0);

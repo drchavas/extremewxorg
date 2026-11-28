@@ -785,6 +785,21 @@ function smoothFieldTC(v){
   }
   return out;
 }
+/* For test_scsdash.js only: one county's tropical-cyclone rate at threshold ti --
+   its own, plain 2-degree, and coast-aware -- plus its neighbours' raw rates,
+   kernel weights and coast distances, so the test can redo the weighting itself. */
+function tcSmoothDebug(g,h,ti){
+  const keepH=S.hazard, keepT=S.thresh;
+  S.hazard=h; S.thresh=ti; rebuildMatrix();
+  const cm=countyMetrics(), i=gidxOf[g];
+  const plain=smoothField(cm.mean), coast=smoothFieldTC(cm.mean);
+  const {idx,wt}=smoothNeighbours();
+  const nb=[...idx[i]].map((j,k)=>[cm.mean[j], wt[i][k], TCD.coast[GEOID[j]]]);
+  S.hazard=keepH; S.thresh=keepT; rebuildMatrix();
+  return JSON.stringify({raw:cm.mean[i], plain:plain[i], coast:coast[i], km:TCD.coast[g],
+                         c0:TC_SIGC0, c1:TC_SIGC1, nb,
+                         seasons:TCD.meta.year1-TCD.meta.year0+1, year0:TCD.meta.year0, year1:TCD.meta.year1});
+}
 function buildCountyIndex(){
   COBB=new Array(GEO.features.length); COBYST={}; COCEN=new Array(GEO.features.length);
   GEO.features.forEach((f,i)=>{
@@ -1170,7 +1185,11 @@ function drawDash(){
     (TCD?` <b>Tropical-cyclone rows count storms, not days</b>: a storm counts once if winds of `+
          `that strength reached any part of a county, or its storm-total rain reached that amount `+
          `anywhere in it. They show no trend: ${TCD.meta.year1-TCD.meta.year0+1} seasons, and even `+
-         `a coastal county sees hurricane-force winds only a handful of times.`:'');
+         `a coastal county sees hurricane-force winds only a handful of times. `+
+         `Their neighborhood average <b>follows the coast</b>: each neighbor also counts by how `+
+         `close its distance from the sea is to this county's, so a coastal county is averaged `+
+         `with other coastal counties rather than with the inland ones behind it, where these `+
+         `hazards fall off steeply. The storms listed below the rows are this county's alone.`:'');
 }
 /* The storms behind this county's tropical-cyclone numbers -- this county alone,
    not the neighbourhood the rates are averaged over -- each linking to that storm on

@@ -254,6 +254,73 @@ selection that no longer exists; that the heavy per-report file is fetched only 
 and that a map is never built into a hidden container, which silently pins it at maximum
 zoom.
 
+## Tropical cyclones on the dashboard (from tcviewer.org) — added 2026-11, settled 2026-11-28
+
+`scsdash.html` has a **Tropical cyclones** section below the convective rows. It holds two rows,
+plus the list of storms that reached the county.
+
+**Rows:**
+
+- **Wind:** storms per season whose winds of 39+ / 58+ / 74+ mph (34 / 50 / 64 kt) reached any part
+  of the county. These are IBTrACS USA wind radii.
+- **Rain:** storms per season whose storm-total rain reached each threshold anywhere in the county.
+  This is PRISM daily 4 km data, lower 48 only.
+- **Seasons:** Atlantic and East Pacific storms from 2004 to the last complete season. The current
+  season's storms are listed, flagged with *, but left out of the rates.
+- **Counting:** rates count storms, not days, and show **no trend**. With ~22 seasons, even a coastal
+  county sees hurricane-force winds only a handful of times.
+
+**Data:** `build_tc_county.py` reads the tcviewer.org Storm Hazards & Impacts files
+(`../../../tcviewer/impacts/data`; `git pull` that repo first). For each county and storm it keeps:
+
+- the highest wind level reached (`wl`, 0–3);
+- the county-highest rain (`rr`, tenths of an inch);
+- each county's distance from the sea coast (`coast`, km), from `coast_dist.py`.
+
+Output: `data/tc_county.json.gz` (~114 KB).
+
+`coast_dist.py` takes the coastline from the Natural Earth 1:10m admin-1 topology
+(`../../enso/geo/admin1-10m.json.gz`), using the arcs that belong to only one polygon. Land
+borders, including the Great Lakes (which are split between states and provinces), are shared
+arcs and drop out, leaving the sea coast. The distance is measured from the county polygon in a
+local projection; a county touching the sea is 0.
+
+**Coast-aware smoothing (`smoothFieldTC`; Dan chose this 2026-11-28 over a 1° kernel or no
+smoothing).**
+
+TC wind and rain fall off steeply inland. The plain 2° neighbourhood, built for sparse Storm Events
+reports, therefore read coastal counties 2–8× low. For example, Brunswick NC had hurricane-force
+winds in 6 of 22 seasons (0.27/yr), but the plain 2° average gave 0.035, "one every 28 years".
+
+The fix: each neighbour's 2°-Gaussian × area weight is also multiplied by
+
+    exp(−½ ((c_j − c_i) / (25 km + 0.25 c_i))²)
+
+where c is the distance from the sea coast. A coastal county is thus averaged along the coast, and
+an inland one with counties equally far inland.
+
+Storms per season, 2004–2025:
+
+| County | Hurricane force: own / plain 2° / coast-aware | TS force: own / plain / coast-aware |
+|---|---|---|
+| Brunswick NC (0 km) | 0.27 / 0.035 / 0.11 | 1.59 / 0.84 / 1.36 |
+| Charleston SC | 0.14 / 0.025 / 0.08 | 1.68 / 0.77 / 1.32 |
+| Orleans LA | 0.18 / 0.075 / 0.16 | 0.82 / 0.54 / 0.79 |
+| Galveston TX | 0.14 / 0.054 / 0.13 | 0.64 / 0.32 / 0.55 |
+| Wake NC (139 km) | 0 / 0.019 / 0.004 | 0.73 / 0.57 / 0.53 |
+
+What remains below a county's own rate, as for Brunswick, is genuine averaging along the coast.
+The storm list under the rows is always the county alone.
+
+**Tests:** `test_scsdash.js`, section "tropical-cyclone rows" (10 checks). They cover:
+
+- the own-county rates re-derived from the data file;
+- the coast-aware weighting recomputed from the neighbours the page reports (`tcSmoothDebug`, a
+  test-only accessor);
+- dilution fixed at the coast, and inland counties not lifted;
+- storm-list links;
+- the footnote.
+
 ## Extreme heat (ERA5)
 
 Two hazards, both from the ECMWF **ERA5** reanalysis rather than reports:
