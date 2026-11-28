@@ -75,6 +75,7 @@ rebuild.)
 | Track density (default) | storm-days: 6-hourly positions ÷ 4 | mean |
 | Storm count | distinct cyclones through the box | mean |
 | ACE | Σ Vmax² over the positions, in 10⁴ kt² | mean |
+| PACE (pressure deficit) | Σ (1010 − Pmin)² over the same positions, in 10⁴ hPa² (added 2026-11-28) | mean |
 | Intensity (Vmax) | 1-min sustained wind at those positions | mean, median, 75th or 90th percentile, maximum |
 | Minimum pressure | central pressure at those positions | mean, median, 25th or 10th percentile, minimum |
 | Size (R34) | mean radius of 34-kt winds, n mi (2004+) | mean, median, 75th or 90th percentile, maximum |
@@ -107,6 +108,47 @@ threshold. That exclusion is not cosmetic: in the North Atlantic 14% of position
 post-tropical, and counting them inflates the 2005 season to 273 against a published 245.
 Excluding them gives 257, and 1994 lands exactly on its published 32. The conventional
 threshold is ≥34 kt, which is this page's default; other thresholds work but are non-standard.
+
+### PACE — a pressure-deficit index (added 2026-11-28)
+
+**PACE** here is Σ (1010 hPa − Pmin)² over every 6-hourly position with Pmin below 1010 hPa,
+in 10⁴ hPa², over exactly ACE's positions (tropical and subtropical stages, outside the Stages
+control, same intensity threshold). It is the pressure analogue of ACE: extensive, so it sums
+from cell to basin and month to season, and it grows with the number, duration and intensity of
+storms. North Atlantic 2005 = 64.3, the largest of 1980–2024 (ACE 257).
+
+The 1010 hPa background is the one Zarzycki, Ullrich & Reed (2021, *J. Appl. Meteor. Climatol.*)
+use, but **this is not their PACE**. Theirs first converts the deficit to a wind with a fitted
+quadratic wind–pressure relation so that it reads on the ACE scale. Dan's choice (2026-11-28) was
+to sum the deficit itself: a wind–pressure fit ties Pmin one-to-one to Vmax, but central pressure
+also depends on storm size and the Coriolis parameter, and the conversion only exists to match an
+oversimplified convention. The plain deficit also carries over unchanged to extratropical
+cyclones (planned etctrend page). Build: `PACE_P0 = 1010.0`; accumulator `sump2` in the main
+records and the month table (`p2 = (1010 − p)²` where the position is tropical/subtropical and
+p < 1010, else 0).
+
+**PACE starts later than ACE, per region** (`field_start.pace` in `index.json`). Because it is a
+sum, a season in which only some positions carry a pressure is biased low, not just noisier.
+JTWC issued no central pressures before 1999–2002, and summing through that gap gives a global
+1980–2024 trend of +56 ×10⁴ hPa²/decade that is almost entirely reporting; from 2002 the global
+trend is −51 ×10⁴ hPa²/decade, in line with ACE. So a region's PACE begins in the first season
+from which ≥ 90% of its tropical/subtropical positions at ≥ 34 kt carry a USA pressure, in every
+later season; the page returns NaN (missing, not zero) before that for map cells, region totals
+and months. The 34 kt floor is deliberate: the positions without a pressure later on are almost
+all weak systems another agency tracked and the USA one did not (no USA wind either, so they are
+not in ACE), and NHC's 1980–91 gaps are 25–30 kt depressions that add almost nothing to a squared
+deficit. Multi-basin regions start with their latest basin; the South Atlantic (first storm 2004)
+does not hold the southern hemisphere back.
+
+| Region | NA | EP | WP | NI | SI | AU | SP | SA | NH | SH | Global |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| PACE starts | 1980 | 1995 | 2001 | 2001 | 2002 | 2002 | 2002 | 2004 | 2001 | 2002 | 2002 |
+
+**Choosing PACE starts the period at that region's start year** (Dan, 2026-11-28): `fieldY0()`
+returns it for PACE, so the From box is clamped there and follows the region when it changes
+(`setBasin` re-syncs the years); the reader's own start year (`Y0REQ`) comes back on leaving PACE
+or moving to a region that starts earlier. Global PACE therefore opens on 2002–2024, the North
+Atlantic on the usual 1990–2024. This is the same mechanism that holds Size (R34) at 2004+.
 
 ### Size (R34) — a much shorter and more uneven record
 
@@ -869,6 +911,9 @@ that, the 0–360 cell geometry, and each basin's span.
   1.29 MB gzipped. Every histogram's counts sum to the record's `nv`/`nr`/`np`, its top (bottom
   for pressure) value equals `maxv`/`maxr`/`minp`, and Σ value×count equals `sumv`/`sumr`/`sump`
   exactly.
+- Since 2026-11-28 every record and month record also carries `sump2` (PACE), and `index.json`
+  carries `field_start.pace`; every other array is byte-identical (checked against the previous
+  build from the same IBTrACS file). 1.34 MB gzipped.
 
 ## Rebuilding
 
@@ -889,7 +934,7 @@ to `aggregate()` in the build script.
 ```sh
 npm i jsdom topojson-client
 python3 ref_values.py          # recomputes reference values from the CSV via scipy
-node --max-old-space-size=8192 test_tctrend.js .   # tctrend.html — renders it, checks the numbers  (525)
+node --max-old-space-size=8192 test_tctrend.js .   # tctrend.html — renders it, checks the numbers  (573)
 python3 audit.py ../ibtracs.ALL.list.v04r01.csv && node audit.js .   # independent audit (157)
 ```
 
@@ -900,6 +945,12 @@ region series straight from the CSV and the statistics from scipy.
 against `scipy.stats.linregress`; the same four on thirteen real basin/band series; the full
 45-year annual series for five field/basin/threshold combinations; that the zonal bands and the
 map cells each sum back to the region total; and that the SVG export is well formed.
+
+PACE (2026-11-28, 48 checks): `ref_values.py` re-derives Σ(1010 − P)² and the per-region start
+year straight from the CSV (five annual cases, two month-by-year grids); the page must match every
+year, return NaN before the start year (West Pacific 1995, 2000), open the period at the region's start year and follow
+region changes, ignore the Stages control, sum its months to the season and its cells to the region, and
+peak in the North Atlantic in 2005.
 
 It also pins the behaviors that are easy to "fix" back into bugs later:
 

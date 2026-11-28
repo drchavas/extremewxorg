@@ -118,7 +118,7 @@
      Opens on 1990, after which the global record is reasonably homogeneous
      (<a href="https://doi.org/10.1029/2021GL095774">Klotzbach et al. 2022</a>); earlier
      years are available from the period boxes.</p>
-  <div class="hmeta dataupd">Data last updated 2026-10-27 13:57 UTC</div>
+  <div class="hmeta dataupd">Data last updated 2026-11-28 15:29 UTC</div>
   <div class="hmeta" id="hmeta">&copy; 2026 <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Dan Chavas</a> (Purdue University)</div>
   <div class="fieldnote" id="fieldnote" hidden></div>
 
@@ -281,6 +281,14 @@ const VARS={
            desc:'Accumulated cyclone energy: the sum of Vmax² over every 6-hourly position, '+
                 'in 10⁴ kt². Time-integrated activity, so it rises with both how many storms '+
                 'there were and how strong and long-lived each one was.'},
+  pace:   {key:'pace',label:'PACE (pressure deficit)',
+           unit:'10⁴ hPa²',short:'PACE',qty:'PACE',
+           stats:[{k:'mean',label:'Mean'}],
+           desc:'Pressure-deficit activity: the sum of (1010 hPa − Pmin)² over every 6-hourly '+
+                'position with Pmin below 1010 hPa, in 10⁴ hPa², over the same tropical and '+
+                'subtropical positions as ACE. Like ACE it grows with how many storms there were '+
+                'and how long and how intense they were, but it is built from central pressure, '+
+                'with no wind–pressure conversion.'},
   vmax:   {key:'vmax',label:'Intensity (Vmax)',
            unit:'kt',short:'Vmax',
            stats:[{k:'mean',label:'Mean'},{k:'p50',label:'Median'},{k:'p75',label:'75th percentile'},{k:'p90',label:'90th percentile'},{k:'ext',label:'Maximum'}],
@@ -522,7 +530,7 @@ function rebuild(){
   const N=NCELL*NY;
   const n=new Float32Array(N), sumv=new Float32Array(N), nv=new Float32Array(N),
         maxv=new Float32Array(N).fill(-1), sump=new Float32Array(N), np=new Float32Array(N),
-        minp=new Float32Array(N).fill(1e9), sumv2=new Float32Array(N),
+        minp=new Float32Array(N).fill(1e9), sumv2=new Float32Array(N), sump2=new Float32Array(N),
         sumr=new Float32Array(N), nr=new Float32Array(N),
         maxr=new Float32Array(N).fill(-1);
   /* Lifecycle stage.  Sums are additive over IBTrACS's six NATURE classes, so a
@@ -548,6 +556,7 @@ function rebuild(){
     // says, and the build has already zeroed v2 for every other stage, so it
     // accumulates outside the stage filter.
     sumv2[i]+=G.sumv2[k];
+    if(G.sump2) sump2[i]+=G.sump2[k];   // PACE: same tropical/subtropical positions as ACE
     if(!keepNa[na[k]]) continue;
     n[i]+=G.n[k];
     sumv[i]+=G.sumv[k]; nv[i]+=G.nv[k];
@@ -558,7 +567,7 @@ function rebuild(){
     if(G.maxr[k]>=0 && G.maxr[k]>maxr[i]) maxr[i]=G.maxr[k];
     hk.push(k); hi.push(i);
   }
-  A={n,sumv,sumv2,nv,maxv,sump,np,minp,sumr,nr,maxr};
+  A={n,sumv,sumv2,sump2,nv,maxv,sump,np,minp,sumr,nr,maxr};
   /* Percentiles do not add up across records the way sums do, so the build keeps
      each record's full value histogram and the kept ones are regrouped here, one
      histogram per cell-year, with exactly the same threshold/stage/basin filter. */
@@ -600,7 +609,7 @@ function rebuild(){
   BKEYS.forEach(k=>{ mk[k]=[]; mx[k]=[]; });
   BKEYS.forEach(k=>{ MOB[k]={
     n:new Float32Array(N12), ns:new Float32Array(N12),
-    sumv:new Float32Array(N12), sumv2:new Float32Array(N12), nv:new Float32Array(N12),
+    sumv:new Float32Array(N12), sumv2:new Float32Array(N12), sump2:new Float32Array(N12), nv:new Float32Array(N12),
     maxv:new Float32Array(N12).fill(-1), sump:new Float32Array(N12),
     np:new Float32Array(N12), minp:new Float32Array(N12).fill(1e9),
     sumr:new Float32Array(N12), nr:new Float32Array(N12),
@@ -609,6 +618,7 @@ function rebuild(){
     if(mo.ti[k]!==ti) continue;
     const T=MOB[BKEYS[mo.bk[k]]], i=(mo.mi[k]-1)*NY+mo.yi[k];
     T.sumv2[i]+=mo.sumv2[k];            // ACE: outside the stage filter
+    if(mo.sump2) T.sump2[i]+=mo.sump2[k];   // PACE: likewise
     if(!keepNa[mo.na[k]]) continue;
     T.n[i]+=mo.n[k];
     T.ns[i]=mo[NSC][k];
@@ -702,6 +712,7 @@ function monthValue(mi,y){
   const T=MOB[S.basin]; if(!T) return NaN;
   const i=mi*NY+y;
   if(S.v==='ace') return T.sumv2[i]*1e-4;
+  if(S.v==='pace') return y<paceY0()?NaN:T.sump2[i]*1e-4;
   if(isCount()) return storms()? T.ns[i] : T.n[i]/4;
   if(isPct()) return cv(pctOf(pctH(T),[i],pctP())/pctS());
   if(S.v==='vmax'){
@@ -720,7 +731,7 @@ function monthValue(mi,y){
    year does not count the same as a quiet one. */
 function seasonValue(mi,i0,i1){
   const T=MOB[S.basin]; if(!T) return NaN;
-  if(S.v==='ace'||isCount()){
+  if(S.v==='ace'||S.v==='pace'||isCount()){
     let s=0,k=0;
     for(let y=i0;y<=i1;y++){ const v=monthValue(mi,y); if(isFinite(v)){ s+=v; k++; } }
     return k?s/k:NaN;
@@ -755,8 +766,15 @@ function stageSpec(){ return IX.stage_sets.find(x=>x.k===S.stage)||IX.stage_sets
    southern hemisphere -- and there the longest possible run is too short to
    clear the 70% span rule, so the trend map comes out completely empty with no
    indication why. */
+/* PACE is a sum, so seasons before its pressures are complete would read as too low
+   rather than as missing: they are made missing here (see field_start.pace). */
+function paceY0(){
+  const fs=IX.field_start&&(IX.field_start.pace||IX.field_start.pmin);
+  const y=fs&&fs[S.basin];
+  return y?y-IX.y0:0;
+}
 function fieldStartYear(){
-  const k={pmin:'pmin',vmax:'vmax',size:'r34'}[S.v]||'any';
+  const k={pmin:'pmin',pace:IX.field_start&&IX.field_start.pace?'pace':'pmin',vmax:'vmax',size:'r34'}[S.v]||'any';
   const fs=IX.field_start&&IX.field_start[k];
   return fs?fs[S.basin]:null;
 }
@@ -779,6 +797,7 @@ function totalValue(cells,y){
 function cellValue(c,y){
   const i=c*NY+y;
   if(S.v==='ace') return A.sumv2[i]*1e-4;
+  if(S.v==='pace') return y<paceY0()?NaN:A.sump2[i]*1e-4;
   if(isCount()) return storms() ? SCELL[i] : A.n[i]/4;
   if(isPct()) return cv(cellPct(i));
   if(S.v==='vmax'){
@@ -806,7 +825,7 @@ function unitLabel(){
   if(isCount()) return storms()?'storms/yr':'storm-days/yr';
   return VARS[S.v].unit;
 }
-function isExtensive(){ return S.v==='ace' || isCount(); }
+function isExtensive(){ return S.v==='ace' || S.v==='pace' || isCount(); }
 
 /* Aggregate a set of cells into one number for one year — the region total for
    density, the position-weighted mean for the intensive fields.  Weighting the
@@ -815,6 +834,7 @@ function isExtensive(){ return S.v==='ace' || isCount(); }
 function regionValue(cells,y){
   // ACE is extensive like storm-days: the region total is the sum of its cells
   if(S.v==='ace'){ let s=0; for(const c of cells) s+=A.sumv2[c*NY+y]; return s*1e-4; }
+  if(S.v==='pace'){ if(y<paceY0()) return NaN; let s=0; for(const c of cells) s+=A.sump2[c*NY+y]; return s*1e-4; }
   if(isCount()){ let s=0; for(const c of cells) s+=A.n[c*NY+y]; return s/4; }  // days; storms() short-circuits upstream
   // percentiles pool every qualifying position in the region, like the mean
   if(isPct())
@@ -968,7 +988,7 @@ function cellMetrics(){
     // color scale and squeeze every real value into the top few percent.
     let pos=0;
     /* ACE ignores the Stages control, so whether a cell has data must too */
-    const P=S.v==='ace'?A.sumv2:A.n;
+    const P=S.v==='ace'?A.sumv2:S.v==='pace'?A.sump2:A.n;
     for(let y=i0;y<=i1;y++) pos+=P[c*NY+y];
     if(pos<=0) continue;
     seen[c]=1;
@@ -1689,6 +1709,7 @@ function setBasin(k){
   if(!IX.basins.some(b=>b.k===k) || k===S.basin) return;
   S.basin=k;
   document.getElementById('basSel').value=k;
+  if(S.v==='pace') syncYears();   // its start year depends on the region
   rebuild(); render();
 }
 function syncZoomOut(){
@@ -1723,7 +1744,7 @@ function render(){
   // carries so the scale is set by the basins and not by their fringes.
   const cells=basinCells();
   const [ya,yb]=[cm.a-Y0,cm.b-Y0];
-  const WP=S.v==='ace'?A.sumv2:A.n;            // ACE: weight by what it is summed from
+  const WP=S.v==='ace'?A.sumv2:S.v==='pace'?A.sump2:A.n;   // ACE/PACE: weight by what they are summed from
   const wOf=c=>{ let s=0; for(let y=ya;y<=yb;y++) s+=WP[c*NY+y]; return s; };
   const mv=[],tv=[];
   for(const c of cells){
@@ -1757,7 +1778,7 @@ function render(){
   const pf=IX.provisional_from;
   svg+=txt(40,68,esc(thrSpec().label+'  ·  '+a+'–'+b+'  ·  '+GRID+'° grid  ·  '+
            'IBTrACS synoptic best-track positions, USA (NHC/JTWC) 1-min winds'+
-           '  ·  '+(S.v==='ace'?'tropical + subtropical (ACE definition)':esc(stageSpec().label.toLowerCase()))+
+           '  ·  '+(S.v==='ace'||S.v==='pace'?'tropical + subtropical (ACE definition)':esc(stageSpec().label.toLowerCase()))+
            (pf&&b>=pf ? '  ·  '+pf+' onward is provisional, not yet reanalyzed' : '')),
            {size:13,fill:t.mute});
 
@@ -1848,7 +1869,7 @@ function contextNotes(){
       'Vmax at TS+ over 1990–2024, holding the basin mix fixed shrinks the global trend by '+
       'about a quarter and the Northern Hemisphere one by about half. Compare basins '+
       'individually before reading a trend.');
-  if(S.basin==='WP' && (S.v==='vmax'||S.v==='pmin'||S.v==='ace'))
+  if(S.basin==='WP' && (S.v==='vmax'||S.v==='pmin'||S.v==='ace'||S.v==='pace'))
     out.push('<b>West Pacific intensity depends on the agency.</b> These are JTWC winds; '+
       'JMA\'s best track for the same storms gives different intensity trends ('+REF.kos13+').');
   return out;
@@ -1979,7 +2000,24 @@ function methodsHTML(){
     'box, versus how many came through — and are not convertible into one another. Storm-days, '+
     'ACE and Vmax sums add up cleanly from cell to latitude band to basin; distinct storm counts '+
     'do not, because a cyclone crossing two boxes is one storm in each, so every level is counted '+
-    'separately at build time.</p>')+
+    'separately at build time.</p>'+
+    '<p><b>PACE here is a pressure-deficit index</b>, Σ(1010 − Pmin)² in 10⁴ hPa², taking '+
+    '1010 hPa as the background pressure as Zarzycki, Ullrich and Reed (2021, <i>J. Appl. Meteor. '+
+    'Climatol.</i>) do. Their PACE first turns the deficit into a wind with a fitted wind–pressure '+
+    'curve so that it can be read on the ACE scale. That ties Pmin one-to-one to Vmax, but the '+
+    'central pressure of a cyclone also depends on its size and on the Coriolis parameter, so '+
+    'this page sums the deficit itself.</p>'+
+    '<p><b>PACE starts later than ACE.</b> It is a sum, so a season in which only some positions '+
+    'carry a pressure would not just be noisier but too low. JTWC issued no central pressures '+
+    'before 1999–2002, and summing straight through that gap draws a large false upward trend '+
+    '(global PACE over 1980–2024 would rise by about 56 ×10⁴ hPa² per decade, nearly all of it '+
+    'the change in reporting). So a region\'s PACE begins in the first season from which at least '+
+    '90% of its tropical and subtropical positions at 34 kt or more carry a pressure, every season '+
+    'after; earlier seasons are missing, not zero, and choosing PACE starts the period there. '+
+    'That is 1980 for the North Atlantic, 1995 for '+
+    'the East Pacific, 2001 for the West Pacific and North Indian, and 2002 for the southern '+
+    'basins and the globe. Positions with no pressure after that (mostly depressions, which add '+
+    'little to a squared deficit) contribute nothing.</p>')+
 
   h('From positions to a number', ul([
     '<b>Two stages, in this order.</b> First each cell-year gets one value — a total for the '+
@@ -2254,7 +2292,13 @@ function syncUnits(){
    34-kt radii exist in the file from about 2001 but are not best-tracked for
    every position until 2004, so an unrestricted period would put three seasons
    of partial coverage at the start of every trend. */
-function fieldY0(){ return Math.max(IX.y0, VARS[S.v].y0min||IX.y0); }
+/* PACE also starts where its region's pressures become complete (field_start.pace),
+   so choosing it, or changing region while it is shown, moves the period there;
+   Y0REQ still brings the reader's own start back on leaving it. */
+function fieldY0(){
+  const lo=Math.max(IX.y0, VARS[S.v].y0min||IX.y0);
+  return S.v==='pace' ? Math.max(lo, IX.y0+paceY0()) : lo;
+}
 function syncYears(){
   const i0=document.getElementById('y0In'), i1=document.getElementById('y1In');
   const lo=fieldY0();
@@ -2335,7 +2379,7 @@ function wire(){
     BKEYS=IX.basins.map(b=>b.k);
     G=await gzFetch('data/'+IX.sources.usa.file);
     G.ci=Int32Array.from(G.ci); G.yi=Int16Array.from(G.yi); G.bi=Int8Array.from(G.bi);
-    ['n','sumv','sumv2','nv','maxv','sump','np','minp','sumr','nr','maxr','na']
+    ['n','sumv','sumv2','sump2','nv','maxv','sump','np','minp','sumr','nr','maxr','na']
       .forEach(k=>G[k]=Float32Array.from(G[k]));
     G.pb = G.pb ? Int8Array.from(G.pb) : null;
     prepHist(G); if(G.mo) prepHist(G.mo);

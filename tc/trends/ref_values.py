@@ -25,6 +25,9 @@ BOX = {
     'SI': ((0, 90), (-60, 0)),
     'AU': ((90, 160), (-60, 0)),
     'SP': ((160, 290), (-60, 0)),
+    'SA': ((290, 360), (-60, 0)),
+    'NH': ((0, 360), (0, 60)),
+    'SH': ((0, 360), (-60, 0)),
 }
 # boxes cut out of a basin's bounding box (100-85W, 0-15N is East Pacific)
 MINUS = {'NA': [((260, 275), (0, 15))], 'EP': [((260, 275), (15, 60))]}
@@ -105,6 +108,38 @@ def stat_of(z, stat, low=False):
     return float(z.min() if low else z.max())
 
 
+def pace(r):
+    """Pressure-deficit activity, written out independently of the builder: the sum of
+    (1010 - P)^2 over tropical/subtropical positions with a pressure below 1010 hPa,
+    in 10^4 hPa^2.  A position with no pressure contributes nothing."""
+    p = r.USA_PRES[r.trop].dropna()
+    p = p[p < 1010.0]
+    return float(((1010.0 - p) ** 2).sum()) * 1e-4
+
+
+PARTS = {'GL': ['NA', 'EP', 'WP', 'NI', 'SI', 'AU', 'SP', 'SA'],
+         'NH': ['NA', 'EP', 'WP', 'NI'], 'SH': ['SI', 'AU', 'SP', 'SA']}
+
+
+def pace_start(d, basin):
+    """First season of the run of seasons, to the end of the record, in which >= 90% of
+    the region's tropical/subtropical positions at >= 34 kt carry a pressure.  A
+    multi-basin region starts with its latest basin; a basin whose first such season
+    is simply its first season with storms (the South Atlantic) does not hold it back."""
+    if basin in PARTS:
+        st = []
+        for b in PARTS[basin]:
+            y, first = pace_start(d, b), d[region(d, b)].SEASON.min()
+            if y is not None and y > first:
+                st.append(y)
+        return max(st) if st else int(d[region(d, basin)].SEASON.min())
+    r = d[region(d, basin) & d.trop & (d.USA_WIND >= 34)]
+    cov = r.groupby('SEASON').USA_PRES.apply(lambda z: z.notna().mean())
+    low = cov[cov < 0.9]
+    rest = cov.index[cov.index > low.index.max()] if len(low) else cov.index
+    return int(rest.min()) if len(rest) else None
+
+
 def series(d, basin, thr, field, stat, y0=1980, y1=2024, band=None, stage='all'):
     """`band`, if given, is the southern edge of a GRID-wide latitude band, which
     scopes the result the way the trend-by-latitude panel does.  `stage` mirrors
@@ -119,10 +154,16 @@ def series(d, basin, thr, field, stat, y0=1980, y1=2024, band=None, stage='all')
         m &= (d.clat >= band) & (d.clat < band + GRID)
     s = d[m]
     out = []
+    p0 = pace_start(d, basin) if field == 'pace' else None
     for yr in range(y0, y1 + 1):
         r = s[s.SEASON == yr]
+        if field == 'pace' and yr < p0:
+            out.append(None)          # pressures incomplete: missing, not zero
+            continue
         if field == 'ace':
             out.append(float((r.USA_WIND[r.trop] ** 2).sum()) * 1e-4)
+        elif field == 'pace':
+            out.append(pace(r))
         elif field == 'density':
             # storms: one cyclone counted once, however long it stayed
             out.append(r.SID.nunique() if stat == 'storms' else len(r) / 4.0)
@@ -202,6 +243,12 @@ def main():
         ('pmin WP ts+ median',     'WP', 'ts',  'pmin',    'p50',    None),
         ('pmin NA ts+ p10 TSET',   'NA', 'ts',  'pmin',    'p10',    None, 'tset'),
         ('pmin GL hu+ p25 20-25N', 'GL', 'hu',  'pmin',    'p25',    20),
+        # PACE, the pressure analogue of ACE: Sum (1010 - Pmin)^2
+        ('pace NA TS+',            'NA', 'ts',  'pace',    'sum',    None),
+        ('pace GL TS+',            'GL', 'ts',  'pace',    'sum',    None),
+        ('pace WP all',            'WP', 'all', 'pace',    'sum',    None),
+        ('pace SI hu+ 15-20S',     'SI', 'hu',  'pace',    'sum',    -20),
+        ('pace EP ts+ TSET',       'EP', 'ts',  'pace',    'sum',    None, 'tset'),
     ]
     for name, b, t, f, st, band, *rest in spec:
         stage = rest[0] if rest else 'all'
@@ -233,11 +280,14 @@ def main():
                               ('vmax NA ts+ p90', 'NA', 'ts', 'vmax', 'p90'),
                               ('size EP ts+ p75', 'EP', 'ts', 'size', 'p75'),
                               ('pmin WP ts+ p10', 'WP', 'ts', 'pmin', 'p10'),
-                              ('vmax EP hu+ median', 'EP', 'hu', 'vmax', 'p50')]:
+                              ('vmax EP hu+ median', 'EP', 'hu', 'vmax', 'p50'),
+                              ('pace NA ts+', 'NA', 'ts', 'pace', 'sum'),
+                              ('pace WP all', 'WP', 'all', 'pace', 'sum')]:
         m = region(d, b)
         if t != 'all':
             m &= d.USA_WIND >= CUT[t]
         s_ = d[m]
+        p0 = pace_start(d, b) if f == 'pace' else 0
         grid = []          # [month][year]
         for mo in range(1, 13):
             row = []
@@ -245,6 +295,8 @@ def main():
                 r = s_[(s_.SEASON == yr) & (s_.month == mo)]
                 if f == 'ace':
                     row.append(float((r.USA_WIND[r.trop] ** 2).sum()) * 1e-4)
+                elif f == 'pace':
+                    row.append(pace(r) if yr >= p0 else None)
                 elif f == 'density':
                     row.append(len(r) / 4.0)
                 else:
@@ -268,6 +320,8 @@ def main():
     with open('ref_values.json', 'w') as fh:
         json.dump(out, fh)
     print('wrote ref_values.json')
+    print('PACE start years:', {b: pace_start(d, b) for b in
+                                ['NA', 'EP', 'WP', 'NI', 'SI', 'AU', 'SP', 'GL', 'NH', 'SH']})
     for c in cases:
         print(f'  {c["name"]:24s} n={c["n_valid"]:2d}  slope/decade '
               f'{c["slope_decade"]:+9.4f}  [{c["ci_lo_decade"]:+.4f}, '

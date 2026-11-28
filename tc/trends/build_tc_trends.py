@@ -141,6 +141,14 @@ STAGE_SETS = [
 FLAG_BASINS = ('NA', 'EP')
 
 R34Q = ['USA_R34_NE', 'USA_R34_SE', 'USA_R34_SW', 'USA_R34_NW']
+# Pressure-deficit activity index (PACE here): sum over positions of (PACE_P0 - Pmin)^2 where
+# Pmin < PACE_P0. Dan's choice (2026-11-28) over the Zarzycki et al. (2021) PACE, which converts the
+# deficit to a wind with a fitted quadratic first: no TC wind-pressure fit, so the same index also
+# serves the ETC page. 1010 hPa is the background pressure Zarzycki et al. use.
+PACE_P0 = 1010.0
+# the regions made of several basins, for PACE's start year (see field_start)
+PACE_PARTS = {'GL': ['NA', 'EP', 'WP', 'NI', 'SI', 'AU', 'SP', 'SA'],
+              'NH': ['NA', 'EP', 'WP', 'NI'], 'SH': ['SI', 'AU', 'SP', 'SA']}
 R34S = 12       # fixed-point scale for the R34 sums; see the emit block.
                 # 12, not 4: a mean over 3 non-zero quadrants is a third of an
                 # integer and a mean over 4 is a quarter, so the scale has to
@@ -244,6 +252,9 @@ def aggregate(d, wind_col, pres_col, nyear):
         'ci': d.ci.to_numpy(), 'yi': d.yi.to_numpy(), 'bi': b,
         'na': d.na.to_numpy(), 'pb': d.pb.to_numpy(),
         'v': v, 'v2': np.where(d.trop.to_numpy(), v * v, 0.0), 'p': p,
+        # PACE: pressure deficit below PACE_P0 squared, over the same tropical/subtropical
+        # positions as ACE (a missing pressure contributes nothing)
+        'p2': np.where(d.trop.to_numpy() & (p < PACE_P0), (PACE_P0 - p) ** 2, 0.0),
         'r': r,
         'nv': np.isfinite(v).astype(np.int32),
         'np_': np.isfinite(p).astype(np.int32),
@@ -257,7 +268,7 @@ def aggregate(d, wind_col, pres_col, nyear):
     g = t.groupby(['ci', 'yi', 'bi', 'na', 'pb'], sort=True)
     a = g.agg(n=('v', 'size'),
               sumv=('v', 'sum'), sumv2=('v2', 'sum'), nv=('nv', 'sum'),
-              maxv=('v', 'max'),
+              maxv=('v', 'max'), sump2=('p2', 'sum'),
               sump=('p', 'sum'), npr=('np_', 'sum'), minp=('p', 'min'),
               sumr=('r', 'sum'), nr=('nr_', 'sum'), maxr=('r', 'max')).reset_index()
     rec = g.ngroup().to_numpy()
@@ -269,6 +280,7 @@ def aggregate(d, wind_col, pres_col, nyear):
     # come back as NaN.  Store a sentinel the reader can test.
     a['sumv'] = a.sumv.fillna(0.0)
     a['sumv2'] = a.sumv2.fillna(0.0)
+    a['sump2'] = a.sump2.fillna(0.0)
     a['sump'] = a.sump.fillna(0.0)
     a['maxv'] = a.maxv.fillna(-1)
     a['minp'] = a.minp.fillna(-1)
@@ -345,6 +357,7 @@ def month_table(d, wind_col, pres_col, member):
             'nat': d.NATURE.to_numpy()[sel],
             'v': v[sel],
             'v2': np.where(d.trop.to_numpy()[sel], v[sel] ** 2, 0.0),
+            'p2': np.where(d.trop.to_numpy()[sel] & (p[sel] < PACE_P0), (PACE_P0 - p[sel]) ** 2, 0.0),
             'p': p[sel],
             'r': d.r34.to_numpy(dtype=float)[sel],
             'nv': np.isfinite(v[sel]).astype(np.int32),
@@ -359,6 +372,7 @@ def month_table(d, wind_col, pres_col, member):
             g = sb.groupby(['yi', 'mi', 'na'], sort=True)
             a = g.agg(n=('v', 'size'),
                       sumv=('v', 'sum'), sumv2=('v2', 'sum'), nv=('nv', 'sum'),
+                      sump2=('p2', 'sum'),
                       maxv=('v', 'max'),
                       sump=('p', 'sum'), npr=('np_', 'sum'),
                       minp=('p', 'min'),
@@ -390,7 +404,7 @@ def month_table(d, wind_col, pres_col, member):
             a['ti'] = ti
             out.append(a)
     r = pd.concat(out, ignore_index=True)
-    for c, f in (('sumv', 0.0), ('sumv2', 0.0), ('maxv', -1), ('minp', -1),
+    for c, f in (('sumv', 0.0), ('sumv2', 0.0), ('sump2', 0.0), ('maxv', -1), ('minp', -1),
                  ('sumr', 0.0), ('maxr', -1)):
         r[c] = r[c].fillna(f)
     print(f'    months: {len(r):,} (basin,year,month,threshold) records')
@@ -603,6 +617,7 @@ def build(args):
             'pb':   a.pb.tolist(),
             'n':    a.n.tolist(),
             'sumv2': q(a.sumv2),
+            'sump2': q(a.sump2),            # PACE: sum of (PACE_P0 - p)^2, hPa^2
             # distinct storms, counted once per box per year, at each level
             'sc': dict({'ci': sc['cell'].ci.tolist(), 'yi': sc['cell'].yi.tolist(),
                         'ti': sc['cell'].ti.tolist()}, **ns_cols(sc['cell'])),
@@ -619,7 +634,7 @@ def build(args):
                    'mi': mt.mi.tolist(), 'ti': mt.ti.tolist(),
                    'na': mt.na.tolist(),
                    'n': mt.n.tolist(),
-                   'sumv': q(mt.sumv), 'sumv2': q(mt.sumv2), 'nv': mt.nv.tolist(),
+                   'sumv': q(mt.sumv), 'sumv2': q(mt.sumv2), 'sump2': q(mt.sump2), 'nv': mt.nv.tolist(),
                    'maxv': q(mt.maxv), 'sump': q(mt.sump), 'np': mt.npr.tolist(),
                    'minp': q(mt.minp), 'sumr': q(mt.sumr, R34S),
                    'nr': mt.nr.tolist(), 'maxr': q(mt.maxr, R34S),
@@ -686,6 +701,43 @@ def build(args):
                 if len(good):
                     per[bs['k']] = int(good.index.min())
             starts[fld] = per
+        # PACE is a SUM, so a season in which only part of the positions carry a
+        # pressure is not merely noisier (as for mean Pmin) but biased low: JTWC
+        # basins went from 0% to ~100% between 1999 and 2002, which would draw a
+        # spurious upward PACE trend (global PACE, 1980-2024: +56 x10^4 hPa^2 per
+        # decade, nearly all of it this).  So PACE starts in the first season from
+        # which at least PACE_COVER of the region's tropical/subtropical positions
+        # at 34 kt or more carry a pressure, in every season after; the page treats
+        # earlier seasons as missing.  34 kt, because the positions that lack a
+        # pressure later on are mostly weak ones another agency tracked and the
+        # USA one did not (no USA wind either, so they are not in ACE), and
+        # depressions, which add almost nothing to a squared deficit (NHC's
+        # 1980-91 gaps are 25-30 kt depressions).  A multi-basin region starts
+        # when its last basin does: a global total before 2002 would be the
+        # Atlantic and East Pacific alone.
+        PACE_COVER = 0.90
+        has_p = pd.to_numeric(d[pc], errors='coerce').notna().to_numpy()
+        tr = (d.NATURE.isin(['TS', 'SS']) &
+              (pd.to_numeric(d[wc], errors='coerce') >= 34)).to_numpy()
+        ci, ssn, pb = d.ci.to_numpy(), d.SEASON.to_numpy(), d.pb.to_numpy()
+        per = {}
+        for bs in BASINS:
+            if bs['k'] in PACE_PARTS:
+                continue
+            m = member[bs['k']](ci, pb) & tr
+            if not m.any():
+                continue
+            tab = pd.DataFrame({'s': ssn[m], 'h': has_p[m]}).groupby('s').h.mean()
+            bad = tab[tab < PACE_COVER]
+            later = tab.index[tab.index > bad.index.max()] if len(bad) else tab.index
+            if len(later):
+                per[bs['k']] = int(later.min())
+        for k, parts in PACE_PARTS.items():
+            # a basin whose PACE starts with its own record (the South Atlantic,
+            # first storm 2004) did not lack pressures, it lacked storms
+            late = [per[p] for p in parts if p in per and per[p] > starts['any'].get(p, 0)]
+            per[k] = max(late) if late else starts['any'].get(k)
+        starts['pace'] = per
         index['field_start'] = starts
 
         vv = pd.to_numeric(d[wc], errors='coerce')

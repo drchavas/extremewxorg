@@ -255,6 +255,59 @@ async function load(hash) {
       return Math.abs(s - mean) < 0.5 * mean;   // plot minimum trims a little
     })(), 'not additive', 'additive');
 
+  // ---- PACE: Sum (1010 - Pmin)^2, the pressure analogue of ACE -------------
+  console.log('\nPACE');
+  w = await load('v=pace&t=ts&b=NA&p=1980-2024');
+  ok('PACE is offered in the Field menu',
+     [...w.document.querySelectorAll('#varSel option')].some(o => o.value === 'pace'),
+     'missing', 'present');
+  const pCells = w.basinCells(), pY0 = w.st.IX.y0;
+  const p05 = w.totalValue(pCells, 2005 - pY0), a05 = (() => {
+    const s0 = w.st.S.v; w.st.S.v = 'ace'; const v = w.totalValue(pCells, 2005 - pY0); w.st.S.v = s0; return v; })();
+  near('  North Atlantic 2005 PACE (independent sum: 64.3)', p05,
+       REF.cases.find(c => c.name === 'pace NA TS+').series[2005 - 1980], 1e-6);
+  ok('  2005 is the largest North Atlantic PACE of 1980-2024, as it is for ACE', (() => {
+       let m = -1, my = 0;
+       for (let yr = 1980; yr <= 2024; yr++) { const v = w.totalValue(pCells, yr - pY0); if (v > m) { m = v; my = yr; } }
+       return my === 2005; })(), 'another year', '2005');
+  ok('  2005 PACE is within a factor of 2 of ACE/4 (same storms, other units)',
+     p05 > a05 / 8 && p05 < a05 / 2, `${p05.toFixed(1)} vs ACE ${a05.toFixed(1)}`, 'ACE/8..ACE/2');
+  let mSumP = 0; for (let m = 0; m < 12; m++) mSumP += w.monthValue(m, 2005 - pY0);
+  near('  the twelve months sum to the season (PACE is extensive)', mSumP, p05, 1e-3);
+  const cmP = w.cellMetrics();
+  let sP = 0, nP = 0; for (const c of pCells) if (isFinite(cmP.mean[c])) sP += cmP.mean[c];
+  for (let yr = 1980; yr <= 2024; yr++) nP += w.totalValue(pCells, yr - pY0);
+  ok('  cells add up to the region, like ACE', Math.abs(sP - nP / 45) < 0.5 * nP / 45,
+     `${sP.toFixed(1)} vs ${(nP / 45).toFixed(1)}`, 'additive');
+  const wAll = await load('v=pace&t=ts&b=NA&p=1980-2024&g=all');
+  ok('  ignores the Stages control (tropical + subtropical, like ACE)',
+     wAll.totalValue(wAll.basinCells(), 2005 - pY0) === p05, 'differs', 'same');
+  w = await load('v=pace&t=ts&b=WP&p=1980-2024');
+  ok('  West Pacific seasons before JTWC pressures (2001) are missing, not zero',
+     !isFinite(w.totalValue(w.basinCells(), 1995 - pY0)) &&
+     isFinite(w.totalValue(w.basinCells(), 2001 - pY0)) &&
+     !isFinite(w.cellValue(w.basinCells()[0], 2000 - pY0)) &&
+     !isFinite(w.monthValue(8, 2000 - pY0)), 'zero', 'NaN before 2001');
+  ok('  and the page names the start year from field_start.pace',
+     w.fieldStartYear() === 2001, w.fieldStartYear(), 2001);
+  // Dan 2026-11-28: PACE defaults to its region's first complete year
+  w = await load('v=pace&t=ts&b=GL&p=1990-2024');
+  ok('  choosing PACE starts the period at the region\'s start year (Global 2002)',
+     w.st.S.y0 === 2002 && w.document.getElementById('y0In').value === '2002' &&
+     +w.document.getElementById('y0In').min === 2002, w.st.S.y0, 2002);
+  w.setBasin('NA');
+  ok('  and follows the region: North Atlantic goes back to the requested 1990',
+     w.st.S.y0 === 1990, w.st.S.y0, 1990);
+  w.setBasin('EP');
+  ok('  East Pacific 1995', w.st.S.y0 === 1995, w.st.S.y0, 1995);
+  const vs = w.document.getElementById('varSel'); vs.value = 'density';
+  vs.dispatchEvent(new w.Event('change'));
+  ok('  leaving PACE restores the reader\'s start year', w.st.S.y0 === 1990, w.st.S.y0, 1990);
+  ok('  so the trend map is not empty by default',
+     (() => { const w2 = w; vs.value = 'pace'; vs.dispatchEvent(new w2.Event('change'));
+              w2.setBasin('GL'); const cm = w2.cellMetrics();
+              return w2.basinCells().some(c => isFinite(cm.trend[c])); })(), 'empty', 'trends drawn');
+
   console.log('\nmonthly panels');
   for (const mref of REF.monthly) {
     // the monthly reference is all-stages, and the page now defaults to tset,
