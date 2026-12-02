@@ -16,3 +16,6 @@ Icon?
 # Python bytecode from running the builders
 __pycache__/
 *.pyc
+
+# Claude working files and backups: keep local, never push
+Claude outputs/
