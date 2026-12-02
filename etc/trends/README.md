@@ -29,6 +29,71 @@ The reduction, statistics, trend gates, smoothing and drawing code are tctrend's
 - **Not offered:** there are no Vmax, ACE, R34 or Stages controls. The Stages element exists but is
   hidden, because the shared code fills it.
 
+## Changes after the independent review of 2026-11-28
+
+The review is in the project note `claude/etctrend-review-2026-11-28.md`. It found the
+arithmetic exact, but three design problems. All three are fixed (Dan, 2026-11-28); the
+heat-low filter is left for later.
+
+1. **Sea cells of AR6 land regions now belong to the ocean regions.**
+   - **The problem:** AR6 land regions include their coastal seas:
+     - the Irminger Sea and Iceland were in "Arctic" (via Greenland/Iceland);
+     - the Gulf of Alaska was in "Western North America";
+     - the Labrador Sea and Hudson Bay were in "Eastern North America";
+     - the Norwegian Sea was in "Europe";
+     - the Antarctic coastal seas were in "Antarctica".
+
+     As a result "North Atlantic" had no cell north of 60°N.
+   - **The rule now:** a cell that is mostly sea moves to the ocean region it reaches in the
+     fewest 8-neighbour steps through such cells.
+     - "Mostly sea" means a land fraction under 0.5, from Natural Earth 1:110m (the coastline the
+       page draws), area-weighted and sampled every 0.25°.
+     - The search starts from every AR6 ocean region at once.
+     - The Mediterranean is not a starting point, so the North Sea goes to the Atlantic.
+     - Cells poleward of 72.5° stay put; the Ross Ice Shelf is "sea" in the land mask.
+     - Enclosed seas with no sea path stay put (the Caspian, the inner Baltic).
+   - **Result:** 249 cells move.
+   - **Effect on 1980–2025 cyclone-days/yr:**
+
+     | Region | Before | After |
+     |---|---|---|
+     | North Atlantic | 311 | 656 |
+     | North Pacific | 558 | 815 |
+     | Southern Ocean | 1,987 | 2,356 |
+     | Antarctica | 347 | 75 |
+     | Australia & NZ | 132 | 15 |
+
+   - **A trap fixed along the way:** taken as they come, Natural Earth's antimeridian-crossing
+     Eurasia ring and the pole-encircling Antarctica ring make invalid polygons. Shapely
+     "repaired" them into slivers: a land fraction of 0.10 across open ocean at 17.5°S, and 0.14
+     over Lapland. The rings are now unwrapped and Antarctica is closed through the pole.
+   - **Recorded in `index.json`:** `cell_land` and `cell_ar6`, alongside `cell_region`.
+2. **Maps and latitude profiles are per unit area for track density and PACE (per 10⁶ km²).**
+   - **Why:** a 5° cell is 0.309 million km² at the equator, 0.15 near 60° and 0.013 at the pole.
+     Per cell, the polar regions looked far quieter than they are; per unit area, the Arctic is
+     about as busy as the main NH storm track.
+   - **Map:** `cellValue()` divides `cellTotal()` by `cellAreaM()`, the exact spherical cell area.
+   - **Profile:** `zonalMetrics()` divides the band total by the band area.
+   - **Unchanged:** the region series, seasonal cycle and monthly panels stay totals.
+3. **Storm counts come from the hourly positions, and the per-cell count is a 555-km cap.**
+   - **Why hourly:** 10% of 6-hourly steps jump a whole 5° cell (median step 209 km, p99 919 km).
+     Counting from 6-hourly positions missed 25–35% of cell crossings in mid-latitudes and
+     two-thirds poleward of 70°, and missed more of them for fast storms.
+   - **Why a cap, not per area:** a count of tracks crossing a box scales with the box's width,
+     not its area. So per area it blows up at the poles, and per box it is not comparable
+     between latitudes.
+   - **The map value is now:** distinct cyclones per year with an hourly position within 5°
+     great-circle (555 km) of the cell centre. This is the spherical cap of Hoskins & Hodges
+     (2002), computed in `cap_counts()` with a KD-tree.
+   - **Region, band and month counts** are distinct tracks with an hourly position in the
+     region, band or month (`hourly_month_storms()` patches the month table).
+   - **Drawing:** a storm-count cell is drawn when its cap count is positive.
+
+Also: "cyclone(s)" instead of "storm(s)" in the gate and profile text. Month tooltips and the
+seasonal axis now say "/month". The smoothing paragraph's numbers are for this data (+1% total,
+−45% at the peak; the kernel's east–west reach is 23% shorter at 40°, half at 60°). Global and
+Tropics carry a note that their seasonal panels add both hemispheres.
+
 ## Data
 
 The source is the global ETC track release of 2026-11-13. It is TempestExtremes run on hourly ERA5
@@ -106,7 +171,7 @@ puts that cell in S. Asia (Tropics). The map picker and the outlines read `cell_
 |---|---|
 | `build_etc_trends.py` | Builder (see below) |
 | `make_etc_page.py` | Writes `etctrend.html` from `tctrend.html` |
-| `data/index.json` | Grid, regions (`basins`, `basin_cells`, `cell_region`, `cell_ar6`), thresholds, filter counts |
+| `data/index.json` | Grid, regions (`basins`, `basin_cells`, `cell_region`, `cell_ar6`, `cell_land`), thresholds, filter counts |
 | `data/grid_etc.json.gz` | Sparse columnar records, 3.4 MB |
 | `ref_etc.py` | Independent reference values |
 | `ref_etc.json` | Output of `ref_etc.py` |
@@ -149,10 +214,10 @@ Two ways to keep it current:
 python3 build_etc_trends.py "../../../Claude outputs/etc_tracks/release_2026-11-13"   # ~20 s
 python3 make_etc_page.py ../../tc/trends/tctrend.html etctrend.html
 python3 ref_etc.py "../../../Claude outputs/etc_tracks/release_2026-11-13" > ref_etc.json
-NODE_PATH=... node --max-old-space-size=8192 test_etctrend.js .                  # 36 checks
+NODE_PATH=... node --max-old-space-size=8192 test_etctrend.js .                  # 53 checks
 ```
 
-## Testing (36 checks, 2026-11-28)
+## Testing (53 checks, 2026-11-28; 36 before the review fixes)
 
 `ref_etc.py` shares no code with the builder, the TC builder or the page. It re-implements:
 
@@ -161,6 +226,20 @@ NODE_PATH=... node --max-old-space-size=8192 test_etctrend.js .                 
 - the thresholds and every statistic.
 
 It reproduces the filter totals exactly (1,150,118 / 63,331).
+
+Since the review fixes, `ref_etc.py` also re-implements, with no shared code:
+
+- the land fraction (matplotlib with its own topojson decoding) and the sea-cell search;
+  **every cell's region matches**;
+- the hourly storm counts;
+- the 555-km cap counts for 10 cells, both poles included, by brute-force haversine.
+
+The tests further check:
+
+- the per-area division against an independent cell-area formula;
+- that box totals still sum to the global total;
+- the band total ÷ band area profile;
+- the units, notes and Methods text.
 
 The page then matches the reference in every year:
 

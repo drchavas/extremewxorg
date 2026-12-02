@@ -98,7 +98,9 @@ rep('''           desc:'Storm-days: 6-hourly best-track positions divided by fou
     '''           desc:'Cyclone-days: 6-hourly track positions divided by four, so a cyclone '+
                 'that lingers in a box counts for more than one that races through.'},''')
 rep('''           desc:'Each cyclone counted once per box per year, however long it stayed. '+''',
-    '''           desc:'Each cyclone (one track) counted once per box per year, however long it stayed. '+''')
+    '''           desc:'On the maps: distinct cyclones per year passing within 555 km (a 5° spherical cap) '+
+                'of the box centre, however long they stayed. In the region series: distinct cyclones '+
+                'with a position in the region. Counted from the hourly positions. '+''')
 rep("""    [['vmax','hv'],['size','hr'],['pmin','hp']].forEach(([v,h])=>{""",
     """    [['pmin','hp']].forEach(([v,h])=>{""")
 
@@ -293,6 +295,87 @@ rep("'On this grid that silenced 88% of cells at the TS+ threshold.</p>'", "'On 
 rep("'trend rule and the fit are applied to that smoothed series. For storm-days, storm '+\n        'counts and ACE this is exactly the blur of every cell\\'s own slope; for Vmax, pressure '+\n        'and size a year counts wherever a neighbour had a storm.",
     "'trend rule and the fit are applied to that smoothed series. For cyclone-days, storm '+\n        'counts and PACE this is exactly the blur of every cell\\'s own slope; for pressure '+\n        'a year counts wherever a neighbour had a cyclone.")
 rep("'depends on landfall geometry a '+GRID+'° grid cannot resolve.'", "'depends on detail a '+GRID+'° grid cannot resolve.'")
+
+# ============================================================================================
+# ETC-only changes after the independent review of 2026-11-28 (claude/etctrend-review-2026-11-28)
+# ============================================================================================
+
+# --- 1. per-unit-area maps and latitude profiles for the extensive fields -------------------
+rep("function cellValue(c,y){\n  const i=c*NY+y;",
+    """/* Exact area of a grid cell on the sphere, in 10^6 km^2 (0.309 at the equator, 0.013 at
+   87.5 deg).  On a latitude-longitude grid a per-cell count shrinks toward the poles for
+   geometric reasons alone -- a cell at 70 deg is a third the size of one at 20 deg -- so
+   the maps and latitude profiles show the extensive fields per unit area (review
+   2026-11-28).  Region totals and the time-series panels stay totals. */
+const R_EARTH=6371.0088;
+function cellAreaM(c){
+  const la0=Math.floor(c/NLON)*GRID-90, rad=Math.PI/180;
+  return R_EARTH*R_EARTH*GRID*rad*(Math.sin((la0+GRID)*rad)-Math.sin(la0*rad))/1e6;
+}
+function perArea(){ return isExtensive() && !storms(); }
+/* Storm count is not per area: a count of tracks crossing a box grows with the box's width,
+   not its area, so it is counted within a fixed 5-degree (555 km) spherical cap around each
+   box centre instead (build_etc_trends.cap_counts). */
+const CAP=' within 555 km';
+const PER_AREA=' per 10⁶ km²';
+function cellValue(c,y){
+  const v=cellTotal(c,y);
+  return perArea() ? v/cellAreaM(c) : v;
+}
+/* the cell's own total, before the per-area division */
+function cellTotal(c,y){
+  const i=c*NY+y;""")
+rep("    const g=collect(y=>bandValue(li,cells,y),i0,i1);",
+    """    // per unit area for the extensive fields, like the map beside it
+    const ba=perArea()?cells.reduce((s,c)=>s+cellAreaM(c),0):1;
+    // storm count: the band's mean of the map's 555-km cap counts, like the map beside it
+    const g=collect(y=>storms() ? cells.reduce((s,c)=>s+SCELL[c*NY+y],0)/cells.length
+                                : bandValue(li,cells,y)/ba,i0,i1);""")
+rep("  const uL=unitLabel();\n  const vlab=", "  const uL=unitLabel()+(perArea()?PER_AREA:storms()?CAP:'');\n  const vlab=")
+rep("        `Mean ${a}–${b} of the annual ${qtyLabel()}`+",
+    "        `Mean ${a}–${b} of the annual ${qtyLabel()}`+(perArea()?PER_AREA:storms()?' within 555 km of each box centre':'')+")
+rep("                        title:isExtensive()?'Zonal total':S.stat==='mean'?'Zonal mean':'Zonal '+statLabel().toLowerCase(),unit:uL}});",
+    "                        title:S.stat==='mean'?'Zonal mean':'Zonal '+statLabel().toLowerCase(),unit:uL}});")
+
+# --- 2. storm counts are hourly now, so a storms cell is "seen" by its count, not its 6-h positions
+rep("    const P=S.v==='ace'?A.sumv2:S.v==='pace'?A.sump2:A.n;\n    for(let y=i0;y<=i1;y++) pos+=P[c*NY+y];",
+    "    const P=S.v==='ace'?A.sumv2:S.v==='pace'?A.sump2:storms()?SCELL:A.n;\n    for(let y=i0;y<=i1;y++) pos+=P[c*NY+y];")
+
+# --- 3. seasonal and monthly panels hold one month's value, not a yearly one
+_i, _j = s.index('function seasonalPanel('), s.index('function render(')
+s = s[:_i] + s[_i:_j].replace('esc(unitLabel())', 'esc(unitMonth())').replace("' ['+unitLabel()+']'", "' ['+unitMonth()+']'") + s[_j:]
+rep("function unitLabel(){", "function unitMonth(){ return unitLabel().replace('/yr','/month'); }\nfunction unitLabel(){")
+
+# --- 4. wording: cyclones, not storms
+s = s.replace(' with a storm', ' with a cyclone')
+rep("'storms in at least <b>'", "'cyclones in at least <b>'")
+rep("Unpainted ocean means no storm ever crossed that box in this window.", "Unpainted cells mean no cyclone ever crossed that box in this window.")
+
+# --- 5. smoothing text: the TC page's numbers do not hold here
+rep("'about 4% above the raw one, because renormalization lifts edge cells.',",
+    "'about 1% above the raw one (track density per unit area), because renormalization '+\n        'lifts edge cells.',")
+rep("'<b>The drawn value is not the box value.</b> At this sigma the global peak moves by '+\n        'about half, so the color bar rescales with it.",
+    "'<b>The drawn value is not the box value.</b> At this sigma the busiest box drops by '+\n        'about 45%, so the color bar rescales with it.")
+rep("'than north–south, by cos(lat). Below 40° that is under 25%.']))",
+    "'than north–south, by cos(lat): 23% less at 40°, half at 60°, two-thirds at 70°, '+\n        'which is where most of these cyclones are.']))")
+
+# --- 6. note when the seasonal panels add opposite seasons
+rep("  if(S.v==='pmin' && ['GL','NH','SH'].includes(S.basin))",
+    """  if(['GL','TRO'].includes(S.basin))
+    out.push('<b>The seasonal-cycle and month-by-month panels add both hemispheres here</b>, '+
+      'whose winters are six months apart, so the cycle is muted. Choose the Northern or '+
+      'Southern Hemisphere, or a region, for a meaningful seasonal cycle.');
+  if(S.v==='pmin' && ['GL','NH','SH'].includes(S.basin))""")
+
+# --- 7. Methods
+rep("'has hourly positions; using them would only multiply every count by six.',",
+    "'has hourly positions; for track density they would only multiply every count by six. '+\n      '<b>Storm counts are the exception: they use the hourly positions.</b> One 6-hourly '+\n      'step in ten jumps over a whole '+GRID+'° box (the median step is about 210 km, the '+\n      'longest over 900 km), so counting a cyclone only in the boxes holding its 6-hourly '+\n      'positions missed a quarter to a third of box crossings in mid-latitudes and two-thirds '+\n      'poleward of 70°, and missed more of them for fast cyclones.',")
+rep("    'tracks per box per year) as on the tropical-cyclone page; <b>central pressure</b> of the '+",
+    "    'cyclones per year; on the maps, those passing within 555 km of each box centre, the 5° '+\n    'spherical cap of Hoskins and Hodges, because a count of tracks crossing a box depends on the '+\n    'box\\'s size; in the region series, those with a position in the region); <b>central pressure</b> of the '+")
+rep("'position, so unlike for tropical cyclones every field starts in '+IX.y0+'.</p>')+",
+    "'position, so unlike for tropical cyclones every field starts in '+IX.y0+'.</p>'+\n    '<p><b>On the maps and latitude profiles, track density and PACE are per '+\n    'unit area</b> (per 10⁶ km², about a 1,000 × 1,000 km square). A '+GRID+'° box covers '+\n    '0.31 million km² at the equator, 0.15 near 60° and 0.01 at the pole, so per box the polar '+\n    'and subpolar regions would look far quieter than they are: per unit area the Arctic is '+\n    'about as busy as the main Northern Hemisphere storm track. The region series, seasonal '+\n    'cycle and month-by-month panels are totals over the region.</p>')+")
+rep("'AR6 region containing its centre, so the regions partition the globe exactly and add up '+\n    'to the global total; Global and the two hemispheres are cell masks. The groups are: '+regs+",
+    "'AR6 region containing its centre, so the regions partition the globe exactly and add up '+\n    'to the global total; Global and the two hemispheres are cell masks. '+\n    '<b>One change to AR6:</b> its land regions include their coastal seas (the Irminger Sea '+\n    'and Iceland are in Greenland/Iceland, the Gulf of Alaska in N.W. North America, the '+\n    'Labrador Sea in N.E. North America, the Antarctic coastal seas in Antarctica), which would '+\n    'put the busiest parts of the ocean storm tracks in land regions. So a box that is mostly '+\n    'sea (Natural Earth land fraction under one half) in an extratropical land region goes to '+\n    'the ocean region it reaches in the fewest steps through such boxes; enclosed seas with no '+\n    'such path (the Caspian, part of the Baltic) and boxes poleward of 72.5° stay put. The '+\n    'groups, by the AR6 regions they start from, are: '+regs+")
 
 open(dst, 'w', encoding='utf-8').write(s)
 print('wrote', dst)

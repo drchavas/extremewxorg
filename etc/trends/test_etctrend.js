@@ -61,7 +61,7 @@ async function load(hash) {
   // window properties, so close over them explicitly.  Function declarations
   // do become window properties and need no help.
   const script = /<script>([\s\S]*)<\/script>\s*<\/body>/.exec(html)[1]
-    + '\n;window.__state=()=>({IX,S,A,G,NLAT,NLON,NCELL,NY,GRID,Y0,VARS,THEME,CMAP});';
+    + '\n;window.__state=()=>({IX,S,A,G,NLAT,NLON,NCELL,NY,GRID,Y0,VARS,THEME,CMAP,SCELL});';
   w.eval(script);
 
   for (let i = 0; i < 200; i++) {
@@ -122,6 +122,72 @@ async function load(hash) {
   w.setBasin('GL');
   near('  region totals add up to the global total (2005 cyclone-days)', sumReg,
        w.totalValue(w.basinCells(), 25), 1e-3);
+
+  console.log('\nsea cells of AR6 land regions (review 2026-11-28)');
+  ok('every cell\'s region equals ref_etc.py\'s independent assignment (own land mask, own search)',
+     IX.cell_region.every((j, c) => IX.basins[j].k === REF.cell_region[c]),
+     IX.cell_region.filter((j, c) => IX.basins[j].k !== REF.cell_region[c]).length + ' differ', 0);
+  ok(`  ${REF.moved_cells} sea cells moved, the same number in both`,
+     REF.moved_cells > 200 && IX.cell_region.filter((j, c) => IX.basins[j].k !== ({GIC:'ARC',RAR:'ARC',ARO:'ARC'}[IX.cell_ar6[c]] || IX.basins.find(b => b.ar6 && b.ar6.includes(IX.cell_ar6[c])).k)).length === REF.moved_cells,
+     REF.moved_cells, '> 200, equal');
+  ok('  the Irminger Sea and Iceland are North Atlantic; the Gulf of Alaska North Pacific; Lapland Europe',
+     w.basinAt(322.5, 62.5) === 'NAO' && w.basinAt(342, 64) === 'NAO' && w.basinAt(212.5, 57.5) === 'NPO' && w.basinAt(22.5, 67.5) === 'EUR',
+     [w.basinAt(322.5, 62.5), w.basinAt(342, 64), w.basinAt(212.5, 57.5), w.basinAt(22.5, 67.5)].join(','), 'NAO,NAO,NPO,EUR');
+  ok('  the North Atlantic region now reaches north of 60N',
+     IX.basin_cells.NAO.some(c => Math.floor(c / IX.nlon) * IX.grid - 90 >= 60), 'no', 'yes');
+
+  console.log('\nper-unit-area maps (review 2026-11-28)');
+  w = await load('v=density&t=all&b=GL&p=1980-2025&sm=off');
+  {
+    const R = 6371.0088, d2r = Math.PI / 180;      // written out again here: 2 pi R^2 (sin b - sin a) / 72
+    const area = c => { const a = (Math.floor(c / 72) * 5 - 90) * d2r; return 2 * Math.PI * R * R * (Math.sin(a + 5 * d2r) - Math.sin(a)) / 72 / 1e6; };
+    near('a 5° box at the equator is 0.309 million km²', area(18 * 72), 0.3087, 5e-4);
+    const cs = [18 * 72 + 10, 30 * 72 + 64, 34 * 72 + 5, 6 * 72 + 30];
+    ok('map value = the box\'s cyclone-days / its area, at 2.5N, 62.5N, 82.5N, 57.5S',
+       cs.every(c => Math.abs(w.cellValue(c, 25) - w.cellTotal(c, 25) / area(c)) < 1e-9 * Math.max(1, w.cellValue(c, 25))), 'differs', 'equal');
+    let tot = 0; for (const c of w.basinCells()) tot += w.cellTotal(c, 25);
+    near('  the box totals still add up to the global total', tot, w.totalValue(w.basinCells(), 25), 1e-3);
+    const Z = w.zonalMetrics(), z62 = Z.find(r => r.lat === 62.5);
+    let bt = 0, ba = 0; const cm = w.cellMetrics();
+    for (let ki = 0; ki < 72; ki++) { ba += area(30 * 72 + ki); }
+    let s = 0; for (let y = 0; y < 46; y++) { let t = 0; for (let ki = 0; ki < 72; ki++) t += w.cellTotal(30 * 72 + ki, y); s += t / ba; }
+    near('  the latitude profile at 62.5N is the band total / band area', z62.mean, s / 46, 1e-6);
+    const g = w.document.getElementById('card').innerHTML;
+    ok('  map units say per 10⁶ km²; the region series stays a total',
+       /cyclone-days\/yr per 10⁶ km²/.test(g) && /Track density \[cyclone-days\/yr\]/.test(g), 'missing', 'both');
+  }
+
+  console.log('\nstorm counts: hourly positions, 555-km caps (review 2026-11-28)');
+  w = await load('v=storms&t=all&b=GL&p=1980-2025&sm=off');
+  {
+    let bad = 0, n = 0;
+    for (const cp of REF.cap) {
+      if (cp.thr !== 'all') continue;
+      for (let y = 0; y < 46; y++) { n++; if (w.st.SCELL[cp.cell * 46 + y] !== cp.series[y]) bad++; }
+    }
+    const w9 = await load('v=storms&t=p990&b=GL&p=1980-2025&sm=off');
+    for (const cp of REF.cap) {
+      if (cp.thr !== 'p990') continue;
+      for (let y = 0; y < 46; y++) { n++; if (w9.st.SCELL[cp.cell * 46 + y] !== cp.series[y]) bad++; }
+    }
+    ok(`per-box storm count = distinct cyclones within 555 km, brute-force haversine: ${n} cell-years incl. both poles`, bad === 0, bad + ' differ', 0);
+    const g = w.document.getElementById('card').innerHTML;
+    ok('  map says "within 555 km", not per area', /cyclones\/yr within 555 km/.test(g) && !/cyclones\/yr per 10⁶/.test(g), 'wrong', 'within 555 km');
+    const cm = w.cellMetrics();
+    ok('  a box is drawn wherever a cyclone passed within 555 km', w.basinCells().filter(c => isFinite(cm.mean[c])).length > 2000,
+       w.basinCells().filter(c => isFinite(cm.mean[c])).length, '> 2000');
+  }
+
+  console.log('\nwording and notes');
+  w = await load('v=density&t=all&b=GL&p=1980-2025');
+  {
+    const g = w.document.getElementById('card').innerHTML, body = w.document.body.innerHTML;
+    ok('no "with a storm" left', !/with a storm/.test(body), 'present', 'absent');
+    ok('month panels give values per month', /cyclone-days\/month/.test(g), 'missing', 'per month');
+    ok('Global warns that the seasonal panels add both hemispheres', /add both hemispheres/.test(w.document.getElementById('fieldnote').innerHTML), 'missing', 'present');
+    ok('Methods describe the sea-cell rule, the per-area maps and the hourly cap counts',
+       /One change to AR6/.test(body) && /per 10⁶ km², about a 1,000/.test(body) && /Storm counts are the exception/.test(body) && /spherical cap/.test(body), 'missing', 'all');
+  }
 
   console.log('\nannual series vs the independent recomputation');
   for (const c of REF.cases) {

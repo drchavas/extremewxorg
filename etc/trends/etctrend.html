@@ -274,7 +274,9 @@ const VARS={
   storms: {key:'storms',label:'Storm count',
            unit:'cyclones/yr',short:'Storm count',qty:'storm count',
            stats:[{k:'mean',label:'Mean'}],
-           desc:'Each cyclone (one track) counted once per box per year, however long it stayed. '+
+           desc:'On the maps: distinct cyclones per year passing within 555 km (a 5° spherical cap) '+
+                'of the box centre, however long they stayed. In the region series: distinct cyclones '+
+                'with a position in the region. Counted from the hourly positions. '+
                 'Unlike storm-days these do not add up between a cell, its latitude band '+
                 'and its basin, so every level is counted separately.'},
   pace:   {key:'pace',label:'PACE (pressure deficit)',
@@ -750,7 +752,28 @@ function totalValue(cells,y){
 /* Value of the selected field for one cell in one year.
    NaN means "no observation", which is different from zero: a cell with no
    storm positions has a track density of 0 but an undefined mean Vmax. */
+/* Exact area of a grid cell on the sphere, in 10^6 km^2 (0.309 at the equator, 0.013 at
+   87.5 deg).  On a latitude-longitude grid a per-cell count shrinks toward the poles for
+   geometric reasons alone -- a cell at 70 deg is a third the size of one at 20 deg -- so
+   the maps and latitude profiles show the extensive fields per unit area (review
+   2026-11-28).  Region totals and the time-series panels stay totals. */
+const R_EARTH=6371.0088;
+function cellAreaM(c){
+  const la0=Math.floor(c/NLON)*GRID-90, rad=Math.PI/180;
+  return R_EARTH*R_EARTH*GRID*rad*(Math.sin((la0+GRID)*rad)-Math.sin(la0*rad))/1e6;
+}
+function perArea(){ return isExtensive() && !storms(); }
+/* Storm count is not per area: a count of tracks crossing a box grows with the box's width,
+   not its area, so it is counted within a fixed 5-degree (555 km) spherical cap around each
+   box centre instead (build_etc_trends.cap_counts). */
+const CAP=' within 555 km';
+const PER_AREA=' per 10⁶ km²';
 function cellValue(c,y){
+  const v=cellTotal(c,y);
+  return perArea() ? v/cellAreaM(c) : v;
+}
+/* the cell's own total, before the per-area division */
+function cellTotal(c,y){
   const i=c*NY+y;
   if(S.v==='ace') return A.sumv2[i]*1e-4;
   if(S.v==='pace') return y<paceY0()?NaN:A.sump2[i]*1e-4;
@@ -775,6 +798,7 @@ function cv(v){
   if(S.v==='size') return S.runits==='km' ? v*NMI2KM : v;
   return v;
 }
+function unitMonth(){ return unitLabel().replace('/yr','/month'); }
 function unitLabel(){
   if(S.v==='vmax') return S.units==='ms'?'m s⁻¹':'kt';
   if(S.v==='size') return S.runits==='km'?'km':'n mi';
@@ -944,7 +968,7 @@ function cellMetrics(){
     // color scale and squeeze every real value into the top few percent.
     let pos=0;
     /* ACE ignores the Stages control, so whether a cell has data must too */
-    const P=S.v==='ace'?A.sumv2:S.v==='pace'?A.sump2:A.n;
+    const P=S.v==='ace'?A.sumv2:S.v==='pace'?A.sump2:storms()?SCELL:A.n;
     for(let y=i0;y<=i1;y++) pos+=P[c*NY+y];
     if(pos<=0) continue;
     seen[c]=1;
@@ -1000,7 +1024,11 @@ function zonalMetrics(){
        The band is therefore gated on its own terms — it needs a year with data,
        nothing more — so the profile is a fixed quantity that does not move when
        a display control does. */
-    const g=collect(y=>bandValue(li,cells,y),i0,i1);
+    // per unit area for the extensive fields, like the map beside it
+    const ba=perArea()?cells.reduce((s,c)=>s+cellAreaM(c),0):1;
+    // storm count: the band's mean of the map's 555-km cap counts, like the map beside it
+    const g=collect(y=>storms() ? cells.reduce((s,c)=>s+SCELL[c*NY+y],0)/cells.length
+                                : bandValue(li,cells,y)/ba,i0,i1);
     const lat=(li+0.5)*GRID-90;
     if(!(g.k>0&&g.ne>0)){ out.push({lat,mean:NaN,slope:NaN,lo:NaN,hi:NaN,p:1,n:0}); continue; }
     // same gates as the map: enough years carrying a storm, spanning enough of
@@ -1420,7 +1448,7 @@ function zonalStrip(F,x0,zw,o){
          ` r="${sig?3.8:th?2.2:2.6}" fill="${sig?t.fit:t.panel}" stroke="${th?t.mute:t.fit}"`+
          ` stroke-width="${th?1:1.4}"${th?' opacity=".7" class="zthin"':''}>`+
          `<title>${r.lat}°: ${o.sym?sgn(r[o.key],3):fmt(r[o.key],3)} ${esc(o.unit)}`+
-         `${o.band?` (p = ${fmt(r.p,3)})`:` (${r.n} yr${r.n===1?'':'s'} with a storm`+
+         `${o.band?` (p = ${fmt(r.p,3)})`:` (${r.n} yr${r.n===1?'':'s'} with a cyclone`+
            `${th?` — fewer than ${ZONAL_MIN_YRS}, so treat as indicative only`:''})`}`+
          `</title></circle>`;
   });
@@ -1428,7 +1456,7 @@ function zonalStrip(F,x0,zw,o){
   out+=`<line x1="${L}" y1="${TOP}" x2="${L}" y2="${BOT}" stroke="${t.axis}"/>`;
   out+=txt((L+R)/2,BOT+31,esc(o.title+' ['+o.unit+']'),{size:10.5,fill:t.mute,anchor:'middle'});
   if(o.band) out+=txt(R-2,TOP+11,'filled = p < 0.05',{size:9,fill:t.mute,anchor:'end'});
-  else if(nthin) out+=txt(R-2,TOP+11,`faded = < ${ZONAL_MIN_YRS} yrs with a storm`,
+  else if(nthin) out+=txt(R-2,TOP+11,`faded = < ${ZONAL_MIN_YRS} yrs with a cyclone`,
                           {size:9,fill:t.mute,anchor:'end'});
   return out;
 }
@@ -1528,9 +1556,9 @@ function seasonalPanel(x,y,w,h){
   let out=`<g>`+panelBox(x,y,w,h,'Seasonal cycle',
       `${VARS[S.v].label}${isExtensive()?' per month':''}, averaged over ${a}–${b}`+
       (isExtensive()?'':S.stat==='ext'
-        ? ` · mean of each year's monthly ${S.v==='pmin'?'minimum':'maximum'} (years with a storm that month)`
+        ? ` · mean of each year's monthly ${S.v==='pmin'?'minimum':'maximum'} (years with a cyclone that month)`
         : isPct()
-        ? ` · mean of each year's monthly ${pctWord()} (years with a storm that month)`
+        ? ` · mean of each year's monthly ${pctWord()} (years with a cyclone that month)`
         : ' · pooled over all positions in that month'));
   if(!fin.length){
     out+=txt(x+w/2,y+h/2,'no data',{size:12,fill:t.mute,anchor:'middle'});
@@ -1555,7 +1583,7 @@ function seasonalPanel(x,y,w,h){
       if(!isFinite(v)||v<=AX.lo) { out+=txt(X(m),BOT+17,MONTHS[m],{size:10.5,fill:t.mute,anchor:'middle'}); continue; }
       out+=`<rect x="${(X(m)-bw/2).toFixed(1)}" y="${Y(v).toFixed(1)}" width="${bw.toFixed(1)}"`+
            ` height="${Math.max(0,BOT-Y(v)).toFixed(1)}" fill="${t.pt}" opacity=".85" rx="2">`+
-           `<title>${MONTHS[m]}: ${fmt(v,dec)} ${esc(unitLabel())}</title></rect>`;
+           `<title>${MONTHS[m]}: ${fmt(v,dec)} ${esc(unitMonth())}</title></rect>`;
     }
     out+=txt(X(m),BOT+17,MONTHS[m],{size:10.5,fill:t.mute,anchor:'middle'});
   }
@@ -1567,7 +1595,7 @@ function seasonalPanel(x,y,w,h){
     for(let m=0;m<12;m++){ const v=vals[m]; if(!isFinite(v)) continue;
       out+=`<circle cx="${X(m).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="4" fill="${t.pt}"`+
            ` stroke="${t.panel}" stroke-width="1"><title>${MONTHS[m]}: ${fmt(v,dec)} `+
-           `${esc(unitLabel())}</title></circle>`; }
+           `${esc(unitMonth())}</title></circle>`; }
   }
   out+=`<line x1="${L}" y1="${BOT}" x2="${R}" y2="${BOT}" stroke="${t.axis}"/>`;
   out+=`<line x1="${L}" y1="${TOP}" x2="${L}" y2="${BOT}" stroke="${t.axis}"/>`;
@@ -1580,7 +1608,7 @@ function seasonalPanel(x,y,w,h){
     out+=txt(L+8,TOP+15,`peak ${MONTHS[pk]} · half the annual total by ${MONTHS[lo3]}`,
              {size:11.5,fill:t.mute});
   }
-  out+=vtxt(x+18,(TOP+BOT)/2,esc(subjLabel(true)+' ['+unitLabel()+']'),{size:12});
+  out+=vtxt(x+18,(TOP+BOT)/2,esc(subjLabel(true)+' ['+unitMonth()+']'),{size:12});
   return out+`</g>`;
 }
 
@@ -1637,7 +1665,7 @@ function monthlyPanel(x,y,w,h){
       const v=monthValue(m,yy); if(!isFinite(v)) continue;
       out+=`<circle cx="${X(yy+Y0).toFixed(1)}" cy="${Y(cl(v)).toFixed(1)}" r="2.1"`+
            ` fill="${t.pt}"${v<=AX.lo?' opacity=".55"':''}>`+
-           `<title>${MONTHS[m]} ${yy+Y0}: ${fmt(v,dec)} ${esc(unitLabel())}</title></circle>`;
+           `<title>${MONTHS[m]} ${yy+Y0}: ${fmt(v,dec)} ${esc(unitMonth())}</title></circle>`;
     }
     // the period is in the panel subtitle, but each mini-axis still needs its
     // endpoints or the horizontal scale is anyone's guess
@@ -1723,7 +1751,7 @@ function render(){
   const flatFrac=tv.length?1-tnz.length/tv.length:0;
   const dec=(hiM-loM)<5?2:((hiM-loM)<40?1:0);
 
-  const uL=unitLabel();
+  const uL=unitLabel()+(perArea()?PER_AREA:storms()?CAP:'');
   const vlab=VARS[S.v].label+(VARS[S.v].stats.length>1?' · '+statLabel():'');
 
   let svg='';
@@ -1740,26 +1768,26 @@ function render(){
      latitude axis, then the time panels.  The maps get the width because they
      are the only panels whose readability depends on it. */
   svg+=mapPanel(40,88,1440,600,'Climatology',
-        `Mean ${a}–${b} of the annual ${qtyLabel()}`+
+        `Mean ${a}–${b} of the annual ${qtyLabel()}`+(perArea()?PER_AREA:storms()?' within 555 km of each box centre':'')+
         ` · `+smoothTag()+
         ` · the profile on the right bins the same data directly by latitude, `+
         `ignoring longitude`+
         // at the default of 1 the gate is a no-op, so saying so is only clutter
-        (S.minPlot>1?` · needs ≥ ${S.minPlot} yrs with a storm, gray falls short`+
+        (S.minPlot>1?` · needs ≥ ${S.minPlot} yrs with a cyclone, gray falls short`+
                      ` · the profile includes the gray cells`:''),
         cm.mean,{lo:loM,hi:hiM,div:false,dec,unit:uL,pow:powM,cov:cm.cov,needCov:true,
                  raw:rawMean, rev:S.v==='pmin',
                  gate:cm.seen,gateShort:'< '+S.minPlot+' yrs',
-                 gateLabel:'gray - fewer than '+S.minPlot+' years with a storm',
+                 gateLabel:'gray - fewer than '+S.minPlot+' years with a cyclone',
                  zonal:{rows:Z,key:'mean',band:false,sym:false,
                         zero:!(S.v==='pmin'||S.v==='vmax'),
-                        title:isExtensive()?'Zonal total':S.stat==='mean'?'Zonal mean':'Zonal '+statLabel().toLowerCase(),unit:uL}});
+                        title:S.stat==='mean'?'Zonal mean':'Zonal '+statLabel().toLowerCase(),unit:uL}});
   svg+=mapPanel(40,708,1440,600,'Trend',
         /* Three separate conditions, and the wording has to keep them separate:
            "11 yrs spanning 70%" reads as one clause about one quantity, and a
            reader who does not stop to notice that 11/35 is 31% will take the
            second half as a restatement of the first. */
-        `Change per decade · ≥ ${yearsNeeded(b-a+1)} yrs with a storm, first and last `+
+        `Change per decade · ≥ ${yearsNeeded(b-a+1)} yrs with a cyclone, first and last `+
         `≥ ${Math.round(SPAN_MIN*100)}% of the period apart, ≥ ${HALF_MIN} per half`+
         (S.smooth==='on'?' · applied to the smoothed series; gray where even the neighbourhood falls short'
                         :' · gray falls short')+
@@ -1815,6 +1843,10 @@ function contextNotes(){
       'depressions, heat lows and the equatorward ends of mid-latitude tracks. Tropical cyclones '+
       'and tracks that never reach 30° are removed, but monsoon and heat lows that do reach 30° '+
       'are not.');
+  if(['GL','TRO'].includes(S.basin))
+    out.push('<b>The seasonal-cycle and month-by-month panels add both hemispheres here</b>, '+
+      'whose winters are six months apart, so the cycle is muted. Choose the Northern or '+
+      'Southern Hemisphere, or a region, for a meaningful seasonal cycle.');
   if(S.v==='pmin' && ['GL','NH','SH'].includes(S.basin))
     out.push('<b>A hemispheric or global '+esc(qtyLabel())+' mixes regions.</b> If the share of '+
       'positions shifts between regions with different typical depths, it moves even when no '+
@@ -1888,7 +1920,12 @@ function methodsHTML(){
   h('Which positions are counted', ul([
     '<b>6-hourly positions only</b> (00, 06, 12, 18 UTC), as on the tropical-cyclone page, so '+
       'one count unit is one 6-hour position and four make one cyclone-day. The database also '+
-      'has hourly positions; using them would only multiply every count by six.',
+      'has hourly positions; for track density they would only multiply every count by six. '+
+      '<b>Storm counts are the exception: they use the hourly positions.</b> One 6-hourly '+
+      'step in ten jumps over a whole '+GRID+'° box (the median step is about 210 km, the '+
+      'longest over 900 km), so counting a cyclone only in the boxes holding its 6-hourly '+
+      'positions missed a quarter to a third of box crossings in mid-latitudes and two-thirds '+
+      'poleward of 70°, and missed more of them for fast cyclones.',
     '<b>The database keeps every closed low, so it is filtered to extratropical cyclones</b> '+
       'with the filter its release suggests. Of '+N(F.synoptic_points)+' 6-hourly positions: '+
       N(F.dropped_lowlat)+' are on tracks that never reach 30° latitude (monsoon and heat lows); '+
@@ -1910,21 +1947,37 @@ function methodsHTML(){
   ]))+
 
   h('Fields', '<p><b>Track density</b> (cyclone-days per year) and <b>storm count</b> (distinct '+
-    'tracks per box per year) as on the tropical-cyclone page; <b>central pressure</b> of the '+
+    'cyclones per year; on the maps, those passing within 555 km of each box centre, the 5° '+
+    'spherical cap of Hoskins and Hodges, because a count of tracks crossing a box depends on the '+
+    'box\'s size; in the region series, those with a position in the region); <b>central pressure</b> of the '+
     'positions (mean, median, 25th and 10th percentile, or the annual minimum); and <b>PACE</b>, '+
     'the pressure-deficit index Σ(1010 − P)² in 10⁴ hPa² over positions below 1010 hPa. PACE is '+
     'the same index as on the tropical-cyclone page: it sums the pressure deficit itself rather '+
     'than converting it to a wind, so it applies unchanged to cyclones whose wind–pressure '+
     'relation is nothing like a tropical cyclone\'s. Like track density it is extensive, so it '+
     'sums from cell to region and from month to year. ERA5 has a central pressure for every '+
-    'position, so unlike for tropical cyclones every field starts in '+IX.y0+'.</p>')+
+    'position, so unlike for tropical cyclones every field starts in '+IX.y0+'.</p>'+
+    '<p><b>On the maps and latitude profiles, track density and PACE are per '+
+    'unit area</b> (per 10⁶ km², about a 1,000 × 1,000 km square). A '+GRID+'° box covers '+
+    '0.31 million km² at the equator, 0.15 near 60° and 0.01 at the pole, so per box the polar '+
+    'and subpolar regions would look far quieter than they are: per unit area the Arctic is '+
+    'about as busy as the main Northern Hemisphere storm track. The region series, seasonal '+
+    'cycle and month-by-month panels are totals over the region.</p>')+
 
   h('Regions', '<p>There is no standard set of extratropical "basins". These regions are the '+
     '58 <a href="https://doi.org/10.5194/essd-12-2959-2020">IPCC AR6 reference regions</a> '+
     '(Iturbide et al. 2020), which tile the globe, grouped so that each ocean storm track is '+
     'one region and each continent is split west to east. Each '+GRID+'° cell belongs to the '+
     'AR6 region containing its centre, so the regions partition the globe exactly and add up '+
-    'to the global total; Global and the two hemispheres are cell masks. The groups are: '+regs+
+    'to the global total; Global and the two hemispheres are cell masks. '+
+    '<b>One change to AR6:</b> its land regions include their coastal seas (the Irminger Sea '+
+    'and Iceland are in Greenland/Iceland, the Gulf of Alaska in N.W. North America, the '+
+    'Labrador Sea in N.E. North America, the Antarctic coastal seas in Antarctica), which would '+
+    'put the busiest parts of the ocean storm tracks in land regions. So a box that is mostly '+
+    'sea (Natural Earth land fraction under one half) in an extratropical land region goes to '+
+    'the ocean region it reaches in the fewest steps through such boxes; enclosed seas with no '+
+    'such path (the Caspian, part of the Baltic) and boxes poleward of 72.5° stay put. The '+
+    'groups, by the AR6 regions they start from, are: '+regs+
     '. The AR6 ocean regions stop at about 10° from the equator and the Southern Ocean starts '+
     'near 35–45°S, so "South Pacific", "South Atlantic" and "South Indian" here are the '+
     'subtropical and mid-latitude oceans north of the Southern Ocean.</p>')+
@@ -1956,7 +2009,7 @@ function methodsHTML(){
     'adjustable, because a reader has no way to judge what a different setting would buy them. '+
     'Over '+a+'–'+b+' ('+nwin+' years) they are:</p>'+
     ul([
-      'storms in at least <b>'+yearsNeeded(nwin)+' years</b> — max(8, 30% of the period), scaled '+
+      'cyclones in at least <b>'+yearsNeeded(nwin)+' years</b> — max(8, 30% of the period), scaled '+
         'so that a fixed count is not simultaneously too strict on a short window and too lax on '+
         'a long one',
       'first and last of those years at least <b>'+Math.round(SPAN_MIN*100)+'%</b> of the period '+
@@ -1966,7 +2019,7 @@ function methodsHTML(){
     ])+
     '<p>None of the three implies another. Cells that fail are drawn <b>gray</b> rather than '+
     'deleted, so raising a threshold visibly costs you coverage instead of quietly removing boxes '+
-    'you never knew were there. Unpainted ocean means no storm ever crossed that box in this window.</p>')+
+    'you never knew were there. Unpainted cells mean no cyclone ever crossed that box in this window.</p>')+
 
   h('Smoothing', '<p>The two maps are drawn through a <b>Gaussian blur</b>, '+
     'sigma = '+smoothLabel()+', one grid cell, on by default and switchable off. It is there because a '+
@@ -1985,15 +2038,17 @@ function methodsHTML(){
         '<b>Gaps are excluded, not treated as zero.</b> The kernel is renormalized by the '+
         'neighbors it actually found, so a coastal or basin-edge cell is not dragged towards '+
         'nothing. The cost is that totals are not conserved: summing the smoothed map comes out '+
-        'about 4% above the raw one, because renormalization lifts edge cells.',
+        'about 1% above the raw one (track density per unit area), because renormalization '+
+        'lifts edge cells.',
         '<b>Longitude wraps; latitude does not.</b> The prime meridian is not an edge.',
-        '<b>The drawn value is not the box value.</b> At this sigma the global peak moves by '+
-        'about half, so the color bar rescales with it. Hovering any cell shows both the '+
+        '<b>The drawn value is not the box value.</b> At this sigma the busiest box drops by '+
+        'about 45%, so the color bar rescales with it. Hovering any cell shows both the '+
         'smoothed number and that box\'s own.',
         '<b>The zonal profiles are never smoothed</b>, nor is any series panel. Only the two '+
         'map fields pass through the blur.',
         'The kernel is in grid-index space, so at high latitude it reaches less far east–west '+
-        'than north–south, by cos(lat). Below 40° that is under 25%.'])) +
+        'than north–south, by cos(lat): 23% less at 40°, half at 60°, two-thirds at 70°, '+
+        'which is where most of these cyclones are.'])) +
 
   h('Reading the maps', ul([
     '<b>The two maps are not equally certain.</b> A cell\'s climatology pools every year in the '+
@@ -2009,7 +2064,7 @@ function methodsHTML(){
       'out, so a profile is not the row-average of the visible boxes. Min plot is a display '+
       'threshold, not a claim that thin boxes had no storms.',
     '<b>Thin bands are faded on the climatology profile.</b> A band with fewer than '+
-      ZONAL_MIN_YRS+' years with a storm in the window is drawn as a small gray marker on a '+
+      ZONAL_MIN_YRS+' years with a cyclone in the window is drawn as a small gray marker on a '+
       'dotted line. At the edges of the storm belt a band can rest on one or two years and a '+
       'handful of positions, and there the mean, median, upper percentiles and maximum all '+
       'collapse onto nearly the same value. The rule is fixed, like the trend rule; hover a '+
