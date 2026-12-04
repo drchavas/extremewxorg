@@ -44,7 +44,8 @@ cut('     Where tropical cyclones happen, where that is changing,',
      <a href="../../tc/trends/tctrend.html">Tropical cyclones?</a> &middot;
      <a href="#feedback" data-feedback>Send feedback</a> with bugs or requests.</p>
   <div class="draftnote"><b>Draft.</b> Built from a preliminary global cyclone-track database
-     (ERA5, 1980–2025) that has not yet been published or peer reviewed. Numbers may change.</div>
+     (ERA5, 1980–2025), published on Zenodo as a preliminary version
+     (<a href="https://doi.org/10.5281/zenodo.24758556">v2026.11</a>) and not yet peer reviewed. Numbers may change.</div>
 ''')
 # the TC page's stamp changes with every data update (update_stamps.py), so match any date
 import re
@@ -177,7 +178,9 @@ cut("  return '<h2>Methods</h2>'+", "  h('Trends', '<p>Every slope on this page"
     '<a href="https://doi.org/10.1175/MWR-D-25-0049.1">Kiefer et al. (2026)</a>: a candidate is '+
     'a pressure minimum enclosed by a 2 hPa rise within 6°, and tracks are stitched 6-hourly '+
     '(at least 24 h long). It plays the role for extratropical cyclones that IBTrACS plays for '+
-    'tropical ones, and it is <b>not yet published</b>'+
+    'tropical ones. It is published as a <b>preliminary version, not yet peer reviewed</b>: '+
+    '<a href="https://doi.org/10.5281/zenodo.24758556">v2026.11 on Zenodo</a> '+
+    '(doi:10.5281/zenodo.24758556), the same files this page is built from'+
     (IX.meta&&IX.meta.built?' (this page built '+esc(IX.meta.built)+')':'')+'. Calendar years '+
     IX.y0+'–'+IX.y1+', on a '+GRID+'° longitude–latitude grid; the 2026 part-year is left out.</p>')+
 
@@ -254,7 +257,7 @@ cut("  h('What a trend here can and cannot tell you',", "/* --------------------
     'a significant slope as a description of this record over this window, not as attribution.</p>')+
 
   h('Known limitations', ul([
-    '<b>Draft data.</b> The track database has not yet been published or peer reviewed, and the '+
+    '<b>Preliminary data.</b> The track database (v2026.11) has not yet been peer reviewed, and the '+
       'ETC filter is the release\'s suggestion, not a final choice.',
     'High terrain is removed by position, so plateau and mountain cells are empty or thin by '+
       'construction.',

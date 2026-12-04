@@ -96,6 +96,10 @@ Tropics carry a note that their seasonal panels add both hemispheres.
 
 ## Data
 
+The track release is **published on Zenodo**: v2026.11 (preliminary), doi:10.5281/zenodo.24758556; all versions
+doi:10.5281/zenodo.24758555 (2026-12-02). Its tracks and points files are byte-identical to the ones this page is
+built from.
+
 The source is the global ETC track release of 2026-11-13. It is TempestExtremes run on hourly ERA5
 mean sea-level pressure, with the Gore, Zarzycki & Gervais (2023) and Kiefer et al. (2026)
 settings. A copy is in `Claude outputs/etc_tracks/release_2026-11-13/`, and its README covers the
