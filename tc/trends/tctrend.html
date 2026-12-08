@@ -94,6 +94,10 @@
   .alertbar{background:#7a2410;border-bottom:2px solid #ff8a3d;color:#ffe3cf;text-align:center;
             padding:9px 16px;font-size:14px;font-weight:650;letter-spacing:.01em;line-height:1.35}
   .alertbar b{color:#fff}
+  /* the "EXPERIMENTAL" tag beside the title (Dan 2026-12-08, as on tcviewer.org/impacts); it replaced the red
+     "Work in progress" banner, which is kept only for known problems */
+  .beta{display:inline-block;margin-left:8px;font-size:10.5px;font-weight:700;letter-spacing:.02em;color:#0b1119;
+        white-space:nowrap;background:#ffb14e;border-radius:3px;padding:1px 5px;vertical-align:2px}
   @media (max-width:640px){ .alertbar{font-size:12px;padding:7px 12px} }
   /* every control in one box, the width of the maps below it (as on the ENSO pages) */
   #controls{max-width:var(--span);margin:0 auto 14px;background:var(--panel);border:1px solid var(--line);
@@ -112,12 +116,10 @@
 </head>
 <body>
 
-<div class="alertbar">⚠ <b>Work in progress, site evolving rapidly! Check in regularly for updates/fixes.</b></div>
 
 <header>
-  <h1>Tropical Cyclone Climatology and Trends</h1>
+  <h1>Tropical Cyclone Climatology and Trends <span class="beta">EXPERIMENTAL &mdash; beta version, in testing</span></h1>
   <div class="hmeta"><span class="dataupd">Data last updated 2026-11-28 16:37 UTC</span> &middot; &copy; 2026 <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Prof Dan Chavas</a> (Purdue University) &middot; <a href="#about" data-about="about">About this page &darr;</a> &middot; <a href="#feedback" data-feedback>Send feedback</a> &middot; Part of <a class="home" href="../../">extremewx.org</a></div>
-  <div class="hmeta" id="hmeta"></div>
   <div class="fieldnote" id="fieldnote" hidden></div>
 
 </header>
@@ -148,14 +150,16 @@
   <section class="about" id="about" aria-labelledby="about-h">
     <a class="top" href="#" data-about="top">&uarr; Back to top</a>
     <h2 id="about-h">About this page</h2>
-    <p>Where tropical cyclones happen, where that is changing, how the change is distributed with latitude,
-     and how the basin total has evolved — in one frame. Pick a field, an intensity threshold, a basin
-     and a period.
-     <b>Click a basin on the global map to zoom into it</b>, or use &ldquo;&larr; Global&rdquo; to come back.
+    <p>This page was developed by <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Prof Dan Chavas</a>, who leads the <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Climate and Extreme Weather Laboratory</a> in the <a href="https://www.eaps.purdue.edu/" target="_blank" rel="noopener">Department of Earth, Atmospheric, and Planetary Sciences</a> at <a href="https://www.purdue.edu/" target="_blank" rel="noopener">Purdue University</a>. Site development supported in part by NSF grants 2519425, 2431970 and 1945113. Special thanks to Aniket Dev Roy and Dr. Aaron Kruskie for developing the analyses for the initial foundation of this site.</p>
+    <p>The page displays five plots for the selected field and basin: 1) map of the climatology; 2) map of
+     the trend (each map with its latitude profile beside it); 3) annual time-series; 4) seasonal cycle;
+     5) monthly time-series. Together, these plots show you where tropical cyclones happen, where their
+     occurrence is changing, how it is changing over time, and when during the year those changes are occurring.
      <a href="https://tcviewer.org/" target="_blank" rel="noopener">Prefer a single-storm view?</a>
      Opens on 1990, after which the global record is reasonably homogeneous
      (<a href="https://doi.org/10.1029/2021GL095774">Klotzbach et al. 2022</a>); earlier
      years are available from the period boxes.</p>
+    <p id="hmeta"></p>
   </section>
   <div class="foot" id="foot"></div>
 </div>
@@ -178,7 +182,7 @@
    ========================================================================== */
 
 const KT2MS = 0.514444;
-/* Funding acknowledgement.  Kept in one place and used in three: the header
+/* Funding acknowledgement.  Kept in one place and used in three (the About box repeats NSF and THANKS as static text since 2026-12-08): the header
    meta line, the Methods section, and the exported figure -- a figure that ends
    up in a talk should carry it too. */
 const NSF = 'Site development supported in part by NSF grants 2519425, 2431970 and 1945113.';
@@ -2413,8 +2417,7 @@ function wire(){
       (IX.provisional_from?' ('+IX.provisional_from+' onward provisional)':'')+
       ' &middot; For basin-wide and global trend analyses check out '+
       '<a href="https://global-tropical-cyclones.com/" target="_blank" rel="noopener">'+
-      'global-tropical-cyclones.com</a>'+
-      ' &middot; '+esc(NSF);   // the copyright is on the line above since 2026-12-08
+      'global-tropical-cyclones.com</a>';   // in the About box since 2026-12-08; NSF and the copyright are elsewhere
     rebuild(); render();
   }catch(e){
     console.error(e);

@@ -262,6 +262,10 @@
   .alertbar{background:#7a2410;border-bottom:2px solid #ff8a3d;color:#ffe3cf;text-align:center;
             padding:9px 16px;font-size:14px;font-weight:650;letter-spacing:.01em;line-height:1.35}
   .alertbar b{color:#fff}
+  /* the "EXPERIMENTAL" tag beside the title (Dan 2026-12-08, as on tcviewer.org/impacts); it replaced the red
+     "Work in progress" banner, which is kept only for known problems */
+  .beta{display:inline-block;margin-left:8px;font-size:10.5px;font-weight:700;letter-spacing:.02em;color:#0b1119;
+        white-space:nowrap;background:#ffb14e;border-radius:3px;padding:1px 5px;vertical-align:2px}
   /* the month step buttons stay with the slider when the bar wraps */
   .mgroup{display:flex;align-items:center;gap:10px;flex:1 1 440px;min-width:0}
   .mgroup .mtrack{flex:1 1 auto;min-width:0}
@@ -335,10 +339,9 @@
 <body>
 <div class="sky" aria-hidden="true"><i class="sun"></i><i class="rain"></i><i class="dots"></i></div>
 
-<div class="alertbar">&#9888; <b>Work in progress, site evolving rapidly! Check in regularly for updates/fixes.</b></div>
 
 <header>
-  <h1>El Ni&ntilde;o and La Ni&ntilde;a by Strength: Climatology and Impacts &mdash; global grid</h1>
+  <h1>El Ni&ntilde;o and La Ni&ntilde;a by Strength: Climatology and Impacts &mdash; global grid <span class="beta">EXPERIMENTAL &mdash; beta version, in testing</span></h1>
   <p>
      What happens around the world in an El Ni&ntilde;o or La Ni&ntilde;a of a given strength, compared with the average year.
      <b>Drag the slider</b> right for El Ni&ntilde;o, left for La Ni&ntilde;a (the Dec&ndash;Feb, northern-winter value of NOAA's ocean index, RONI), pick a

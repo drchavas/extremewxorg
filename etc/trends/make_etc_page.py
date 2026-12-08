@@ -27,21 +27,22 @@ def cut(a, b, new):
 
 
 # ------------------------------------------------------------------ head / header
-rep('<div class="alertbar">⚠ <b>Work in progress, site evolving rapidly! Check in regularly for updates/fixes.</b></div>',
-    '<div class="alertbar">⚠ <b>EXPERIMENTAL: still a work in progress, working through kinks.</b></div>')   # Dan, 2026-11-28
+# the TC page lost its red banner for an EXPERIMENTAL tag (2026-12-08); this page keeps a banner
+rep('<header>\n', '<div class="alertbar">⚠ <b>EXPERIMENTAL: still a work in progress, working through kinks.</b></div>\n<header>\n')   # Dan, 2026-11-28
 rep('<title>Tropical Cyclone Climatology and Trends</title>',
     '<title>Extratropical Cyclone Climatology and Trends (draft)</title>')
 rep('<meta name="description" content="One-frame climatology, trend map, zonal trend profile and annual series of global tropical cyclone activity from IBTrACS.">',
     '<meta name="description" content="One-frame climatology, trend map, zonal trend profile and annual series of global extratropical cyclone activity from ERA5 cyclone tracks (draft).">\n<meta name="robots" content="noindex">')
-rep('<h1>Tropical Cyclone Climatology and Trends</h1>',
+rep('<h1>Tropical Cyclone Climatology and Trends <span class="beta">EXPERIMENTAL &mdash; beta version, in testing</span></h1>',
     '<h1>Extratropical Cyclone Climatology and Trends <span class="draft">DRAFT</span></h1>')
 # the description lives in the "About this page" box (since 2026-12-08); the draft note stays in the header
-cut('Where tropical cyclones happen, where that is changing,', '</p>\n  </section>',
+cut('The page displays five plots for the selected field and basin:', '</p>\n    <p id="hmeta"></p>',
     '''Where extratropical cyclones (mid-latitude storms) travel, where that is changing, how
      the change is distributed with latitude, and how a region's total has evolved — in one frame.
      Pick a field, a central-pressure threshold, a region and a period.
      <b>Click a region on the global map to zoom into it</b>, or use &ldquo;&larr; Global&rdquo; to come back.
      <a href="../../tc/trends/tctrend.html">Tropical cyclones?</a>''')
+rep(' Special thanks to Aniket Dev Roy and Dr. Aaron Kruskie for developing the analyses for the initial foundation of this site.', '')
 rep('  <div class="hmeta"><span class="dataupd">',
     '''  <div class="draftnote"><b>Draft.</b> Built from a preliminary global cyclone-track database
      (ERA5, 1980–2025), published on Zenodo as a preliminary version
@@ -279,8 +280,7 @@ rep("      fetch('geo/land-110m.json').then(r=>r.json())", "      fetch('../../t
 rep("    msg.textContent='Loading best-track aggregates…';", "    msg.textContent='Loading track aggregates…';")
 rep("    G=await gzFetch('data/'+IX.sources.usa.file);", "    G=await gzFetch('data/'+IX.sources.etc.file);")
 cut("      'IBTrACS v04r01, records through '+IX.y1+", "    rebuild(); render();",
-    """      'Draft global ETC tracks from ERA5 (TempestExtremes), '+IX.y0+'–'+IX.y1+
-      ' &middot; '+esc(NSF);   // the copyright is on the line above since 2026-12-08
+    """      'Draft global ETC tracks from ERA5 (TempestExtremes), '+IX.y0+'–'+IX.y1;   // in the About box; the NSF line is in its first paragraph
     document.getElementById('dataupd').textContent='Data built '+IX.meta.built;
 """)
 rep("'then open <a href=\"http://localhost:8000/tc/trends/tctrend.html\" '+",

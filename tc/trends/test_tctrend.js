@@ -1104,7 +1104,7 @@ async function load(hash) {
                     && /noopener/.test(a2.getAttribute('rel') || ''); })(),
        'same tab or no noopener', '_blank + noopener');
     /* since 2026-12-08 the copyright sits on the "Data last updated" line above, after the stamp */
-    const up = hm.previousElementSibling;
+    const up = dw.document.querySelector('header .hmeta');   // hmeta is in the About box since 2026-12-08
     ok('    with the copyright on the line above, after the stamp',
        !/©/.test(t) && up && /^Data last updated [^·]*·\s*©\s*\d{4} Prof Dan Chavas \(Purdue University\) · About this page/.test(up.textContent.trim()) &&
        !!up.querySelector('a[href="https://web.ics.purdue.edu/~dchavas/"]'), up ? up.textContent.trim().slice(0,90) : 'no line', 'stamp · linked copyright · About');

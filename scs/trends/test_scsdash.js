@@ -162,12 +162,12 @@ const say=(l,ok,x)=>console.log((ok?'  ok   ':'  FAIL ')+l+(x?'  — '+x:''));
       (css.match(/max-width:\s*var\(--span\)/g)||[]).length+' rules share it');
   say('but the header runs full width, not centered on it',
       !/header>\*/.test(css)&&!/header p\{[^}]*margin:4px auto/.test(css));
-  say('the beta notice leads the banner',
-      /^⚠\s*Beta version — still in testing\. Work in progress/.test(
-        w.document.querySelector('.alertbar').textContent.trim()),
-      w.document.querySelector('.alertbar').textContent.trim().slice(0,52));
+  say('the red banner is gone; an EXPERIMENTAL tag sits beside the title (2026-12-08)',
+      !w.document.querySelector('.alertbar') &&
+      /^EXPERIMENTAL — beta version, in testing$/.test((w.document.querySelector('header h1 .beta')||{}).textContent||''),
+      (w.document.querySelector('header h1 .beta')||{}).textContent);
   say('the page is titled for what it covers',
-      w.document.querySelector('header h1').textContent
+      w.document.querySelector('header h1').firstChild.textContent.trim()
         ==='United States County-Level Multi-Hazard Extreme Weather Dashboard',
       w.document.querySelector('header h1').textContent);
   /* since 2026-12-08 the funding credit opens the "About this page" box rather than the header */
