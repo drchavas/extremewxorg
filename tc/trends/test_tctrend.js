@@ -1103,9 +1103,11 @@ async function load(hash) {
                 return a2.getAttribute('target') === '_blank'
                     && /noopener/.test(a2.getAttribute('rel') || ''); })(),
        'same tab or no noopener', '_blank + noopener');
-    ok('    with the copyright last on the line',
-       /©\s*\d{4} Dan Chavas \(Purdue University\)$/.test(t.trim()) &&
-       !!hm.querySelector('a[href="https://web.ics.purdue.edu/~dchavas/"]'), t.trim().slice(-50), 'ends with the linked copyright');
+    /* since 2026-12-08 the copyright sits on the "Data last updated" line above, after the stamp */
+    const up = hm.previousElementSibling;
+    ok('    with the copyright on the line above, after the stamp',
+       !/©/.test(t) && up && /^Data last updated [^·]*·\s*©\s*\d{4} Prof Dan Chavas \(Purdue University\) · About this page/.test(up.textContent.trim()) &&
+       !!up.querySelector('a[href="https://web.ics.purdue.edu/~dchavas/"]'), up ? up.textContent.trim().slice(0,90) : 'no line', 'stamp · linked copyright · About');
   }
   ok('  links out to the README and both comparisons',
        ['README.md', 'COMPARISON_vs_notebook.md', 'COMPARISON_vs_gtc.md']

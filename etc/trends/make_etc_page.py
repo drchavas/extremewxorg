@@ -280,8 +280,7 @@ rep("    msg.textContent='Loading best-track aggregates…';", "    msg.textCont
 rep("    G=await gzFetch('data/'+IX.sources.usa.file);", "    G=await gzFetch('data/'+IX.sources.etc.file);")
 cut("      'IBTrACS v04r01, records through '+IX.y1+", "    rebuild(); render();",
     """      'Draft global ETC tracks from ERA5 (TempestExtremes), '+IX.y0+'–'+IX.y1+
-      ' &middot; '+esc(NSF)+
-      ' &middot; &copy; 2026 <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Dan Chavas</a> (Purdue University)';
+      ' &middot; '+esc(NSF);   // the copyright is on the line above since 2026-12-08
     document.getElementById('dataupd').textContent='Data built '+IX.meta.built;
 """)
 rep("'then open <a href=\"http://localhost:8000/tc/trends/tctrend.html\" '+",

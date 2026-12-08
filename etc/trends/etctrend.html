@@ -124,8 +124,8 @@
   <div class="draftnote"><b>Draft.</b> Built from a preliminary global cyclone-track database
      (ERA5, 1980–2025), published on Zenodo as a preliminary version
      (<a href="https://doi.org/10.5281/zenodo.24758556">v2026.11</a>) and not yet peer reviewed. Numbers may change.</div>
-  <div class="hmeta"><span class="dataupd" id="dataupd"></span> &middot; <a href="#about" data-about="about">About this page &darr;</a> &middot; <a href="#feedback" data-feedback>Send feedback</a> &middot; Part of <a class="home" href="../../">extremewx.org</a></div>
-  <div class="hmeta" id="hmeta">&copy; 2026 <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Dan Chavas</a> (Purdue University)</div>
+  <div class="hmeta"><span class="dataupd" id="dataupd"></span> &middot; &copy; 2026 <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Prof Dan Chavas</a> (Purdue University) &middot; <a href="#about" data-about="about">About this page &darr;</a> &middot; <a href="#feedback" data-feedback>Send feedback</a> &middot; Part of <a class="home" href="../../">extremewx.org</a></div>
+  <div class="hmeta" id="hmeta"></div>
   <div class="fieldnote" id="fieldnote" hidden></div>
 
 </header>
@@ -2315,8 +2315,7 @@ function wire(){
        view this page is not trying to be, then funding, then the copyright last. */
     document.getElementById('hmeta').innerHTML=
       'Draft global ETC tracks from ERA5 (TempestExtremes), '+IX.y0+'–'+IX.y1+
-      ' &middot; '+esc(NSF)+
-      ' &middot; &copy; 2026 <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Dan Chavas</a> (Purdue University)';
+      ' &middot; '+esc(NSF);   // the copyright is on the line above since 2026-12-08
     document.getElementById('dataupd').textContent='Data built '+IX.meta.built;
     rebuild(); render();
   }catch(e){

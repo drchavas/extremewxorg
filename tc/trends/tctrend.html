@@ -116,8 +116,8 @@
 
 <header>
   <h1>Tropical Cyclone Climatology and Trends</h1>
-  <div class="hmeta"><span class="dataupd">Data last updated 2026-11-28 16:37 UTC</span> &middot; <a href="#about" data-about="about">About this page &darr;</a> &middot; <a href="#feedback" data-feedback>Send feedback</a> &middot; Part of <a class="home" href="../../">extremewx.org</a></div>
-  <div class="hmeta" id="hmeta">&copy; 2026 <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Dan Chavas</a> (Purdue University)</div>
+  <div class="hmeta"><span class="dataupd">Data last updated 2026-11-28 16:37 UTC</span> &middot; &copy; 2026 <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Prof Dan Chavas</a> (Purdue University) &middot; <a href="#about" data-about="about">About this page &darr;</a> &middot; <a href="#feedback" data-feedback>Send feedback</a> &middot; Part of <a class="home" href="../../">extremewx.org</a></div>
+  <div class="hmeta" id="hmeta"></div>
   <div class="fieldnote" id="fieldnote" hidden></div>
 
 </header>
@@ -2414,8 +2414,7 @@ function wire(){
       ' &middot; For basin-wide and global trend analyses check out '+
       '<a href="https://global-tropical-cyclones.com/" target="_blank" rel="noopener">'+
       'global-tropical-cyclones.com</a>'+
-      ' &middot; '+esc(NSF)+
-      ' &middot; &copy; 2026 <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Dan Chavas</a> (Purdue University)';
+      ' &middot; '+esc(NSF);   // the copyright is on the line above since 2026-12-08
     rebuild(); render();
   }catch(e){
     console.error(e);
