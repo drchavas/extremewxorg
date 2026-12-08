@@ -114,4 +114,15 @@
     e.preventDefault(); open(a.getAttribute('data-feedback') || '');
   });
   if(location.hash === '#feedback') addEventListener('load', () => open(''));
+  // "About this page" links (data-about="<id>"): scroll to that section, opening it if it is a
+  // <details>, without changing location.hash, which the tool pages use to hold their state.
+  document.addEventListener('click', e => {
+    const a = e.target.closest && e.target.closest('a[data-about]');
+    if(!a) return;
+    const t = document.getElementById(a.getAttribute('data-about'));
+    if(!t) return;
+    e.preventDefault();
+    if(t.tagName === 'DETAILS') t.open = true;
+    t.scrollIntoView({behavior: 'smooth', block: 'start'});
+  });
 })();

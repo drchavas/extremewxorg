@@ -36,22 +36,21 @@ rep('<meta name="description" content="One-frame climatology, trend map, zonal t
 rep('<h1>Tropical Cyclone Climatology and Trends</h1>',
     '<h1>Extratropical Cyclone Climatology and Trends <span class="draft">DRAFT</span></h1>')
 cut('     Where tropical cyclones happen, where that is changing,',
-    '  <div class="hmeta dataupd">',
+    '  <div class="hmeta"><span class="dataupd">',
     '''     Where extratropical cyclones (mid-latitude storms) travel, where that is changing, how
      the change is distributed with latitude, and how a region's total has evolved — in one frame.
      Pick a field, a central-pressure threshold, a region and a period.
      <b>Click a region on the global map to zoom into it</b>, or use &ldquo;&larr; Global&rdquo; to come back.
-     <a href="../../tc/trends/tctrend.html">Tropical cyclones?</a> &middot;
-     <a href="#feedback" data-feedback>Send feedback</a> with bugs or requests.</p>
+     <a href="../../tc/trends/tctrend.html">Tropical cyclones?</a></p>
   <div class="draftnote"><b>Draft.</b> Built from a preliminary global cyclone-track database
      (ERA5, 1980–2025), published on Zenodo as a preliminary version
      (<a href="https://doi.org/10.5281/zenodo.24758556">v2026.11</a>) and not yet peer reviewed. Numbers may change.</div>
 ''')
 # the TC page's stamp changes with every data update (update_stamps.py), so match any date
 import re
-_m = re.findall(r'<div class="hmeta dataupd">Data last updated [^<]*</div>', s)
+_m = re.findall(r'<span class="dataupd">Data last updated [^<]*</span>', s)
 assert len(_m) == 1, _m
-s = s.replace(_m[0], '<div class="hmeta dataupd" id="dataupd"></div>')
+s = s.replace(_m[0], '<span class="dataupd" id="dataupd"></span>')
 rep('''  header{padding-bottom:10px}
 </style>''', '''  header{padding-bottom:10px}
   h1 .draft{font-size:12px;font-weight:700;letter-spacing:.06em;vertical-align:middle;
