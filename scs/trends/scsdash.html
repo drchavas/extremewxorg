@@ -879,7 +879,7 @@ function countyAt(lat,lon,ab){
 }
 function makeMap(id){
   const m=L.map(id,{preferCanvas:true,worldCopyJump:false,minZoom:3,maxZoom:11,
-                    zoomControl:id==='mapClim'}).setView([39.8,-86.3],6);
+                    zoomControl:true}).setView([39.8,-86.3],6);   // +/- zoom (Dan 2026-12-08); the id test was left over from scstrend's two maps
   L.tileLayer(tileUrl(),
     {attribution:TILE_ATTR,maxZoom:11}).addTo(m);
   return m;

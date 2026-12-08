@@ -24,7 +24,7 @@ function boot(file, hash){
   const B={getSouth:()=>24,getNorth:()=>50,getWest:()=>-126,getEast:()=>-66,
            getCenter:()=>({lat:39,lng:-96}),pad(){return this}};
   const maps=[];
-  w.L={map:id=>{const h={};const m={id,_c:{lat:39,lng:-96},_z:4,_layers:[],_fit:0,
+  w.L={map:(id,o)=>{const h={};const m={id,opts:o||{},_c:{lat:39,lng:-96},_z:4,_layers:[],_fit:0,
       setView(c,z){this._c=Array.isArray(c)?{lat:c[0],lng:c[1]}:c;if(z!=null)this._z=z;return this},
       fitBounds(){this._fit++;return this},getCenter(){return this._c},getZoom(){return this._z},
       getBounds(){return {getWest:()=>-126,getEast:()=>-66,getSouth:()=>23,getNorth:()=>50};},
@@ -175,6 +175,7 @@ const say=(l,ok,x)=>console.log((ok?'  ok   ':'  FAIL ')+l+(x?'  — '+x:''));
       !/Click any county<\/b> on the/.test(w.document.querySelector('header').innerHTML)&&
       /National Science Foundation/.test(w.document.querySelector('#about p').innerHTML)&&
       !/2519425/.test(w.document.querySelector('header').innerHTML));
+  say('the map has the +/- zoom buttons (2026-12-08)',D.maps[0].opts.zoomControl===true,D.maps[0].opts.zoomControl);
   say('smoothing is locked on',w.eval("dashState().smooth")==='2');
   say('the window is locked to the trends page default',
       w.eval("dashState().y0")===2000&&w.eval("dashState().y1")>=2024&&w.eval("dashState().y1")<new Date().getFullYear(),
