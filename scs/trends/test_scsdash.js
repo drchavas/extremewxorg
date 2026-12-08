@@ -170,9 +170,10 @@ const say=(l,ok,x)=>console.log((ok?'  ok   ':'  FAIL ')+l+(x?'  — '+x:''));
       w.document.querySelector('header h1').textContent
         ==='United States County-Level Multi-Hazard Extreme Weather Dashboard',
       w.document.querySelector('header h1').textContent);
+  /* since 2026-12-08 the funding credit opens the "About this page" box rather than the header */
   say('the how-to paragraph is gone, the credit line is not',
       !/Click any county<\/b> on the/.test(w.document.querySelector('header').innerHTML)&&
-      /National Science Foundation/.test(w.document.querySelector('header').innerHTML)&&
+      /National Science Foundation/.test(w.document.querySelector('#about p').innerHTML)&&
       !/2519425/.test(w.document.querySelector('header').innerHTML));
   say('smoothing is locked on',w.eval("dashState().smooth")==='2');
   say('the window is locked to the trends page default',
@@ -475,9 +476,9 @@ const say=(l,ok,x)=>console.log((ok?'  ok   ':'  FAIL ')+l+(x?'  — '+x:''));
   /* since 2026-12-08 the links to the other pages sit in the "About this page" box, and the header
      line ends "Part of extremewx.org" */
   say('the About box links say what each page is, and the whole phrase is the link',
-      [...w.document.querySelectorAll('#about p a')].map(a=>a.textContent.trim())
+      [...w.document.querySelectorAll('#about p:last-of-type a')].map(a=>a.textContent.trim())
         .slice(0,2).join('|')==='County-level maps by hazard|2° grid maps by hazard',
-      [...w.document.querySelectorAll('#about p a')].map(a=>a.textContent.trim()).join(' · '));
+      [...w.document.querySelectorAll('#about p:last-of-type a')].map(a=>a.textContent.trim()).join(' · '));
   say('the header leads back to the landing page',
       !!w.document.querySelector('header .hmeta a.home[href="../../"]'));
   say('and its About link points at the box',
