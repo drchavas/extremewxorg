@@ -1362,6 +1362,19 @@ function smoothGeom(){ return {cen:COCEN, area:AREA, nnb:smoothNeighbours().idx.
    blurring it moved western rain shadows by up to two orders of magnitude (Grant
    County WA 0.02 -> 2.9 days/yr at >= 1 in; review of 2026-10-22). */
 function smClim(){ return S.hazard!=='rain'; }
+/* A short "Data source" for the climatology map's subtitle (Dan 2026-12-08); the PNG footer
+   carries the long form. */
+function srcShort(){
+  const k=S.hazard;
+  if(k==='derechoday'||k==='derecho') return 'NOAA/NCEI Storm Events + Squitieri et al. (2026) SPC derecho archive';
+  if(k==='rain') return 'PRISM (via ACIS)';
+  if(k==='heat'||k==='heatindex') return 'ECMWF ERA5';
+  if(k==='snow') return 'NOAA GHCN-Daily (via ACIS)';
+  if(k==='fzra') return 'NOAA/NCEI GHCNh airport observations';
+  if(k==='pkwnd') return 'NOAA/NCEI Integrated Surface Database';
+  return 'NOAA/NCEI Storm Events';
+}
+function srcTag(){ return ' · Data source: '+esc(srcShort()); }
 function smTag(which){
   if(isStation()||isEvent()) return '';
   if(which==='clim' && !smClim()) return ` · <span class="smtag">Raw data</span>`;
@@ -2034,7 +2047,7 @@ function refresh(){
   /* The smoothing state is the one thing about these maps a reader can most
      easily forget, so it is called out rather than tucked into gray prose. */
   document.getElementById('climSub').innerHTML =
-    esc(`Mean annual ${lab} ${countWord()}s (${thrSpec().short}) per ${stn?'station':'county'}, ${periodLabel()}`)+smTag('clim');
+    esc(`Mean annual ${lab} ${countWord()}s (${thrSpec().short}) per ${stn?'station':'county'}, ${periodLabel()}`)+smTag('clim')+srcTag();
   /* A window shorter than the gate's minimum leaves every county gray; say that,
      rather than blaming each county for being sparse. */
   const nUse=usedYears().length, need=yearsNeeded(nUse);
@@ -2073,8 +2086,8 @@ function refreshEvent(){
 
   const e=curEvent();
   document.getElementById('climSub').textContent = e
-    ? `${prettyDate(e.start)} · ${e.n[thrSpec().key]} reports ${thrSpec().short} in the ${e.km} km swath`
-    : `${eventsInWindow().length} derechos in ${yearsSel()[0]}–${yearsSel()[1]} — pick one from the Derecho menu`;
+    ? `${prettyDate(e.start)} · ${e.n[thrSpec().key]} reports ${thrSpec().short} in the ${e.km} km swath · Data source: ${srcShort()}`
+    : `${eventsInWindow().length} derechos in ${yearsSel()[0]}–${yearsSel()[1]} — pick one from the Derecho menu · Data source: ${srcShort()}`;
   if(e) drawGustBar(document.getElementById('cbClim'));
   else document.getElementById('cbClim').innerHTML='';
 
@@ -2448,6 +2461,7 @@ function figureSVG(){
                  :S.hazard==='fzra'?'NOAA/NCEI GHCNh hourly airport observations'
                  :'NOAA/NCEI hourly station observations')+
                 (S.dpOnly?` (QC stations, n=${d.stations.filter(x=>x.dp).length})`:` (all ${d.stations.length} stations)`)
+               :(S.hazard==='derechoday'||S.hazard==='derecho')?'NOAA Storm Events database + Squitieri, Wade & Jirak (2026) SPC derecho archive'
                :'NOAA Storm Events database';
   g+=txt(8,H-9,`${hazSpec().label} \u00b7 ${thrSpec().label} \u00b7 panels: ${placeLabel()} \u00b7 ${periodLabel()} \u00b7 `+
                 `data: ${src} \u00b7 extremewx.org`,{size:11,fill:t.mute});

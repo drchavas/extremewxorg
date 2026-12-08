@@ -501,7 +501,7 @@ function annualPanel(x,y,w,h,my,y0,nY,a,b,label,valid,gate){
   let out=`<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="${t.panel}" stroke="${t.line}"/>`;
   out+=txt(x+14,y+22,'Annual number of '+esc(label)+' '+countWord()+'s ('+thrSpec().label+')',{size:14.5,weight:650});
   out+=txt(x+14,y+36,`${periodLabel()} · ${esc(SCOPE)} · least-squares trend with 95% band · data: `+
-           (HZ[S.hazard].meta.kind==='field'?(fieldSrc()==='PRISM'?'PRISM (Oregon State) via ACIS':'ECMWF ERA5 (contains modified Copernicus Climate Change Service information)'):'NOAA Storm Events'),{size:11,fill:t.mute});
+           (HZ[S.hazard].meta.kind==='field'?(fieldSrc()==='PRISM'?'PRISM (Oregon State) via ACIS':'ECMWF ERA5 (contains modified Copernicus Climate Change Service information)'):S.hazard==='derechoday'?'NOAA Storm Events + Squitieri et al. (2026) SPC derecho archive':'NOAA Storm Events'),{size:11,fill:t.mute});
 
   // gridlines + y axis
   for(let i=0;i<=AX.n;i++){
@@ -1101,6 +1101,19 @@ function smoothOn(){ return S.smooth!=='off' && smoothable(); }
 /* Heavy rain smooths the TREND map only: its climatology is not noisy, and a blur
    misplaces terrain and rain-shadow structure (review of 2026-10-22). */
 function smClim(){ return S.hazard!=='rain'; }
+/* A short "Data source" for the climatology map's subtitle (Dan 2026-12-08); the PNG footer
+   carries the long form. */
+function srcShort(){
+  const k=S.hazard;
+  if(k==='derechoday'||k==='derecho') return 'NOAA/NCEI Storm Events + Squitieri et al. (2026) SPC derecho archive';
+  if(k==='rain') return 'PRISM (via ACIS)';
+  if(k==='heat'||k==='heatindex') return 'ECMWF ERA5';
+  if(k==='snow') return 'NOAA GHCN-Daily (via ACIS)';
+  if(k==='fzra') return 'NOAA/NCEI GHCNh airport observations';
+  if(k==='pkwnd') return 'NOAA/NCEI Integrated Surface Database';
+  return 'NOAA/NCEI Storm Events';
+}
+function srcTag(){ return ' · Data source: '+esc(srcShort()); }
 function smTag(which){
   if(which==='clim' && !smClim()) return ` · <span class="smtag">Raw data</span>`;
   return smoothOn()
@@ -1262,7 +1275,7 @@ function refresh(){
   /* The smoothing state is the one thing about these maps a reader can most
      easily forget, so it is called out rather than tucked into gray prose. */
   document.getElementById('climSub').innerHTML =
-    esc(`Mean annual ${lab} ${countWord()}s (${thrSpec().label}) per ${GRID}° box, ${periodLabel()}`)+smTag('clim');
+    esc(`Mean annual ${lab} ${countWord()}s (${thrSpec().label}) per ${GRID}° box, ${periodLabel()}`)+smTag('clim')+srcTag();
   const gy=new Set(gapYears()); let nwin=0; for(let y=a;y<=b;y++) if(!gy.has(y)) nwin++;
   const need=yearsNeeded(nwin);
   document.getElementById('trendSub').innerHTML = nwin<need

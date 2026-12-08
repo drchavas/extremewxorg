@@ -516,6 +516,13 @@
   .refs ul{margin:0;padding-left:14px;columns:2 420px;column-gap:28px} .methods .refs li{margin:0 0 5px;break-inside:avoid}
   .refs a{color:var(--accent);white-space:nowrap}
   #papersBox{margin-bottom:24px}
+  /* "About this page" box on the science and forecast pages (Dan 2026-12-08), like the tool pages' */
+  .about{max-width:1100px;margin:18px auto 24px;border:1px solid var(--line);border-radius:10px;background:var(--panel);
+         padding:12px 18px 10px;font-size:12.5px;line-height:1.65;color:var(--muted)}
+  .about h2{margin:0 0 6px;font-size:14px;font-weight:650;color:var(--text)}
+  .about p{margin:0 0 8px;max-width:900px}
+  .about a{color:var(--accent)}
+  .about .top{float:right;font-size:12px;margin-left:12px}
   v-c,v-r{display:contents}
   .viewtabs{max-width:1100px;margin:0 auto 12px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .viewtabs a{display:block;text-align:center;text-decoration:none;padding:13px 14px 12px;border:1px solid var(--line);
@@ -611,14 +618,7 @@
 
 <header>
   <h1>El Ni&ntilde;o &amp; La Ni&ntilde;a Weather Effects: Science View</h1>
-  <p>
-     <a href="https://oceanservice.noaa.gov/facts/ninonina.html" target="_blank" rel="noopener">What is El Ni&ntilde;o / La Ni&ntilde;a (a.k.a. ENSO)?</a>
-     <br>An El Ni&ntilde;o / La Ni&ntilde;a year runs from June to May (1997&ndash;1998 = June 1997 &ndash; May 1998), with the peak usually around December (Nov&ndash;Jan).
-     <br>For NOAA&rsquo;s official U.S. outlook for the coming months, see the
-     <a href="https://www.cpc.ncep.noaa.gov/products/predictions/long_range/seasonal.php?lead=1" target="_blank" rel="noopener">CPC seasonal outlooks</a>,
-     and for the El Ni&ntilde;o or La Ni&ntilde;a under way now, CPC&rsquo;s <a href="https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_advisory/ensodisc.shtml" target="_blank" rel="noopener">ENSO discussion</a>.
-     <br><a href="#feedback" data-feedback>Send feedback</a> with bugs or requests. Have a dataset you think should be integrated here? <a href="mailto:dchavas@purdue.edu">Email me!</a></p>
-  <div class="hmeta" id="hmeta">&copy; 2026 <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Dan Chavas</a> (Purdue University) &middot; part of <a href="https://extremewx.org/">extremewx.org</a> &middot; supported by multiple grants from the <a href="https://www.nsf.gov/">National Science Foundation</a>, including <a href="https://midwestagrivoltaicsresilientcommunities.org/">Midwest Agrivoltaics for Resilient Communities</a> &middot; <span class="dataupd" id="dataupd">Data last updated 2026-11-13 16:44 UTC</span></div>
+  <div class="hmeta"><span class="dataupd" id="dataupd">Data last updated 2026-11-13 16:44 UTC</span> &middot; &copy; 2026 <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Prof Dan Chavas</a> (Purdue University) &middot; <a href="#about" data-about="about">About this page &darr;</a> &middot; <a href="#feedback" data-feedback>Send feedback</a> &middot; Part of <a href="https://extremewx.org/">extremewx.org</a></div>
 
 </header>
 
@@ -840,6 +840,15 @@
       </ul>
     </div>
   </details>
+  <section class="about" id="about" aria-labelledby="about-h">
+    <a class="top" href="#" data-about="top">&uarr; Back to top</a>
+    <h2 id="about-h">About this page</h2>
+    <p>This page was developed by <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Prof Dan Chavas</a>, who leads the <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Climate and Extreme Weather Laboratory</a> in the <a href="https://www.eaps.purdue.edu/" target="_blank" rel="noopener">Department of Earth, Atmospheric, and Planetary Sciences</a> at <a href="https://www.purdue.edu/" target="_blank" rel="noopener">Purdue University</a>. It is supported by multiple grants from the <a href="https://www.nsf.gov/" target="_blank" rel="noopener">National Science Foundation</a>, including <a href="https://midwestagrivoltaicsresilientcommunities.org/" target="_blank" rel="noopener">Midwest Agrivoltaics for Resilient Communities</a>.</p>
+    <p><a href="https://oceanservice.noaa.gov/facts/ninonina.html" target="_blank" rel="noopener">What is El Ni&ntilde;o / La Ni&ntilde;a (a.k.a. ENSO)?</a>
+     An El Ni&ntilde;o / La Ni&ntilde;a year runs from June to May (1997&ndash;1998 = June 1997 &ndash; May 1998), with the peak usually around December (Nov&ndash;Jan).
+     For NOAA&rsquo;s official U.S. outlook for the coming months, see the <a href="https://www.cpc.ncep.noaa.gov/products/predictions/long_range/seasonal.php?lead=1" target="_blank" rel="noopener">CPC seasonal outlooks</a>, and for the El Ni&ntilde;o or La Ni&ntilde;a under way now, CPC&rsquo;s <a href="https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_advisory/ensodisc.shtml" target="_blank" rel="noopener">ENSO discussion</a>.</p>
+    <p>Have a dataset you think should be integrated here? <a href="mailto:dchavas@purdue.edu">Email me!</a></p>
+  </section>
 </div>
 
 <script>
