@@ -105,6 +105,14 @@
             padding:2px 7px;border-radius:5px;margin-left:8px;color:#1a1200;background:#ffd24a}
   .draftnote{margin:6px 0 2px;font-size:12.5px;line-height:1.45;color:var(--text,#e6edf3);
              border-left:3px solid #ffd24a;padding:4px 10px;background:rgba(255,210,74,.08)}
+  /* "About this page" box (Dan 2026-12-08): the page description, moved out of the header like tcviewer's About */
+  .about{max-width:var(--span);margin:18px auto 0;border:1px solid var(--line);border-radius:10px;background:var(--panel);
+         padding:12px 18px 12px;font-size:13px;line-height:1.6;color:var(--muted)}
+  .about h2{margin:0 0 6px;font-size:15px;font-weight:650;color:var(--text)}
+  .about p{margin:0 0 8px;max-width:900px}
+  .about b{color:var(--text)}
+  .about a{color:var(--accent)}
+  .about .top{float:right;font-size:12px;margin-left:12px}
 </style>
 </head>
 <body>
@@ -113,16 +121,10 @@
 
 <header>
   <h1>Extratropical Cyclone Climatology and Trends <span class="draft">DRAFT</span></h1>
-  <p><a class="home" href="../../" style="font-weight:650;text-decoration:none">&larr; extremewx.org</a> &middot;
-     Where extratropical cyclones (mid-latitude storms) travel, where that is changing, how
-     the change is distributed with latitude, and how a region's total has evolved — in one frame.
-     Pick a field, a central-pressure threshold, a region and a period.
-     <b>Click a region on the global map to zoom into it</b>, or use &ldquo;&larr; Global&rdquo; to come back.
-     <a href="../../tc/trends/tctrend.html">Tropical cyclones?</a></p>
   <div class="draftnote"><b>Draft.</b> Built from a preliminary global cyclone-track database
      (ERA5, 1980–2025), published on Zenodo as a preliminary version
      (<a href="https://doi.org/10.5281/zenodo.24758556">v2026.11</a>) and not yet peer reviewed. Numbers may change.</div>
-  <div class="hmeta"><span class="dataupd" id="dataupd"></span> &middot; <a href="#foot" data-about="foot">About this page &darr;</a> &middot; <a href="#feedback" data-feedback>Send feedback</a></div>
+  <div class="hmeta"><span class="dataupd" id="dataupd"></span> &middot; <a href="#about" data-about="about">About this page &darr;</a> &middot; <a href="#feedback" data-feedback>Send feedback</a> &middot; Part of <a class="home" href="../../">extremewx.org</a></div>
   <div class="hmeta" id="hmeta">&copy; 2026 <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Dan Chavas</a> (Purdue University)</div>
   <div class="fieldnote" id="fieldnote" hidden></div>
 
@@ -151,6 +153,15 @@
   </div>
   <div id="msg">Loading…</div>
   <div id="figscroll"><svg id="card" style="display:none"></svg></div>
+  <section class="about" id="about" aria-labelledby="about-h">
+    <a class="top" href="#" data-about="top">&uarr; Back to top</a>
+    <h2 id="about-h">About this page</h2>
+    <p>Where extratropical cyclones (mid-latitude storms) travel, where that is changing, how
+     the change is distributed with latitude, and how a region's total has evolved — in one frame.
+     Pick a field, a central-pressure threshold, a region and a period.
+     <b>Click a region on the global map to zoom into it</b>, or use &ldquo;&larr; Global&rdquo; to come back.
+     <a href="../../tc/trends/tctrend.html">Tropical cyclones?</a></p>
+  </section>
   <div class="foot" id="foot"></div>
 </div>
 

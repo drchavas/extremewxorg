@@ -100,6 +100,14 @@
             border-radius:10px;padding:10px 16px 0}
   #controls .bar{padding:0 0 10px}
   header{padding-bottom:10px}
+  /* "About this page" box (Dan 2026-12-08): the page description, moved out of the header like tcviewer's About */
+  .about{max-width:var(--span);margin:18px auto 0;border:1px solid var(--line);border-radius:10px;background:var(--panel);
+         padding:12px 18px 12px;font-size:13px;line-height:1.6;color:var(--muted)}
+  .about h2{margin:0 0 6px;font-size:15px;font-weight:650;color:var(--text)}
+  .about p{margin:0 0 8px;max-width:900px}
+  .about b{color:var(--text)}
+  .about a{color:var(--accent)}
+  .about .top{float:right;font-size:12px;margin-left:12px}
 </style>
 </head>
 <body>
@@ -108,16 +116,7 @@
 
 <header>
   <h1>Tropical Cyclone Climatology and Trends</h1>
-  <p><a class="home" href="../../" style="font-weight:650;text-decoration:none">&larr; extremewx.org</a> &middot;
-     Where tropical cyclones happen, where that is changing, how the change is distributed with latitude,
-     and how the basin total has evolved — in one frame. Pick a field, an intensity threshold, a basin
-     and a period.
-     <b>Click a basin on the global map to zoom into it</b>, or use &ldquo;&larr; Global&rdquo; to come back.
-     <a href="https://tcviewer.org/" target="_blank" rel="noopener">Prefer a single-storm view?</a>
-     Opens on 1990, after which the global record is reasonably homogeneous
-     (<a href="https://doi.org/10.1029/2021GL095774">Klotzbach et al. 2022</a>); earlier
-     years are available from the period boxes.</p>
-  <div class="hmeta"><span class="dataupd">Data last updated 2026-11-28 16:37 UTC</span> &middot; <a href="#foot" data-about="foot">About this page &darr;</a> &middot; <a href="#feedback" data-feedback>Send feedback</a></div>
+  <div class="hmeta"><span class="dataupd">Data last updated 2026-11-28 16:37 UTC</span> &middot; <a href="#about" data-about="about">About this page &darr;</a> &middot; <a href="#feedback" data-feedback>Send feedback</a> &middot; Part of <a class="home" href="../../">extremewx.org</a></div>
   <div class="hmeta" id="hmeta">&copy; 2026 <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Dan Chavas</a> (Purdue University)</div>
   <div class="fieldnote" id="fieldnote" hidden></div>
 
@@ -146,6 +145,18 @@
   </div>
   <div id="msg">Loading…</div>
   <div id="figscroll"><svg id="card" style="display:none"></svg></div>
+  <section class="about" id="about" aria-labelledby="about-h">
+    <a class="top" href="#" data-about="top">&uarr; Back to top</a>
+    <h2 id="about-h">About this page</h2>
+    <p>Where tropical cyclones happen, where that is changing, how the change is distributed with latitude,
+     and how the basin total has evolved — in one frame. Pick a field, an intensity threshold, a basin
+     and a period.
+     <b>Click a basin on the global map to zoom into it</b>, or use &ldquo;&larr; Global&rdquo; to come back.
+     <a href="https://tcviewer.org/" target="_blank" rel="noopener">Prefer a single-storm view?</a>
+     Opens on 1990, after which the global record is reasonably homogeneous
+     (<a href="https://doi.org/10.1029/2021GL095774">Klotzbach et al. 2022</a>); earlier
+     years are available from the period boxes.</p>
+  </section>
   <div class="foot" id="foot"></div>
 </div>
 

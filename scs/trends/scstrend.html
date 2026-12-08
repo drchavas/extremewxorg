@@ -160,6 +160,14 @@
             border-radius:10px;padding:10px 16px 0}
   #controls .bar{padding:0 0 10px}
   header{padding-bottom:10px}
+  /* "About this page" box (Dan 2026-12-08): the page description, moved out of the header like tcviewer's About */
+  .about{max-width:1100px;margin:18px auto 0;border:1px solid var(--line);border-radius:10px;background:var(--panel);
+         padding:12px 18px 12px;font-size:13px;line-height:1.6;color:var(--muted)}
+  .about h2{margin:0 0 6px;font-size:15px;font-weight:650;color:var(--text)}
+  .about p{margin:0 0 8px;max-width:900px}
+  .about b{color:var(--text)}
+  .about a{color:var(--accent)}
+  .about .top{float:right;font-size:12px;margin-left:12px}
 </style>
 </head>
 <body>
@@ -168,15 +176,7 @@
 
 <header>
   <h1>Severe thunderstorm(+) Climatology and Trends</h1>
-  <p><a class="home" href="../../" style="font-weight:650;text-decoration:none">&larr; extremewx.org</a> &middot;
-     Climatology and trend side by side on one shared map. <b>Drag or zoom either map and both
-     follow</b>, so the two are always showing the same ground. <b>Click a new state</b> to center on it; inside the state you are already on, a click
-     picks the county (or station) under the cursor for the panels below, and clicking it again lets go. Nothing is
-     ever hidden, you are just moving around the country.
-     For individual storms &mdash; the SPC derecho archive and the biggest days on record
-     &mdash; see <a href="scsevents.html">historical events</a>.
-     <a href="scstrend_grid.html">See data 2&deg; bins instead</a></p>
-  <div class="hmeta"><span class="dataupd">Data last updated 2026-11-13 13:21 UTC</span> &middot; <a href="#methods" data-about="methods">About this page &darr;</a> &middot; <a href="#feedback" data-feedback>Send feedback</a></div>
+  <div class="hmeta"><span class="dataupd">Data last updated 2026-11-13 13:21 UTC</span> &middot; <a href="#about" data-about="about">About this page &darr;</a> &middot; <a href="#feedback" data-feedback>Send feedback</a> &middot; Part of <a class="home" href="../../">extremewx.org</a></div>
   <div class="hmeta" id="hmeta">&copy; 2026 <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Dan Chavas</a> (Purdue University) &middot; built on analysis by Danny Brouillette and the <a href="https://mrcc.purdue.edu/">Midwest Regional Climate Center</a>, supported by <a href="https://midwestagrivoltaicsresilientcommunities.org/">Midwest Agrivoltaics for Resilient Communities</a>, funded by the <a href="https://www.nsf.gov/">National Science Foundation</a></div>
 
 </header>
@@ -223,6 +223,17 @@
     <div id="panels"><svg id="card"></svg></div>
     <div class="foot" id="foot"></div>
     <div class="guide" id="guide"></div>
+    <section class="about" id="about" aria-labelledby="about-h">
+      <a class="top" href="#" data-about="top">&uarr; Back to top</a>
+      <h2 id="about-h">About this page</h2>
+      <p>Climatology and trend side by side on one shared map. <b>Drag or zoom either map and both
+     follow</b>, so the two are always showing the same ground. <b>Click a new state</b> to center on it; inside the state you are already on, a click
+     picks the county (or station) under the cursor for the panels below, and clicking it again lets go. Nothing is
+     ever hidden, you are just moving around the country.
+     For individual storms &mdash; the SPC derecho archive and the biggest days on record
+     &mdash; see <a href="scsevents.html">historical events</a>.
+     <a href="scstrend_grid.html">See data 2&deg; bins instead</a></p>
+    </section>
     <details class="methods" id="methods">
       <summary>Methods</summary>
       <div class="body">
