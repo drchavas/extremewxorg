@@ -30,8 +30,9 @@ vm.createContext(ctx);
 
 let js=fs.readFileSync(path.join(SRC,'enso.js'),'utf8')
   .replace('const REG=/*__REG__*/false;','const REG=true;').replace('const FCST=/*__FCST__*/false;','const FCST=true;');
-if(!/\ninit\(\);\s*$/.test(js)) throw new Error('enso.js no longer ends with init(); update build_local.js');
-js=js.replace(/\ninit\(\);\s*$/,'\n');
+/* run the page's code without starting the page: drop its top-level init(); call (other lines may follow it) */
+if((js.match(/^init\(\);[ \t]*$/gm)||[]).length!==1) throw new Error('enso.js should call init(); once, on a line of its own: update build_local.js');
+js=js.replace(/^init\(\);[ \t]*$/m,'');
 js+=`
 ;(async()=>{
   RONI=await (await fetch(ENSO_BASE+'data/roni.json')).json();

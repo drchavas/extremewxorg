@@ -1,19 +1,23 @@
 # Monthly refresh of the El Niño / La Niña forecast data on elninolanina.org:
 #   enso/data/roni_fcst.json  NOAA CPC's official RONI outlook (5–95th percentiles, 9 seasons)
 #   enso/data/roni.json       CPC's observed RONI (3-month seasons since 1950)
+#   enso/data/forecast/*.json the forecast maps as data: per 2° land box and month/season still ahead,
+#                             temperature, precipitation and snowfall (normal, change, expected, % change),
+#                             computed by the maps' own code (enso/src/build_fcst_grids.js)
 # CPC updates the outlook on the 2nd Thursday of the month (the 8th–14th) and the observed index early in
-# the month, so this runs once a day from the 2nd to the 20th and commits only when CPC has published
-# something new (a new fetch time alone does not count). The push makes Cloudflare Pages redeploy.
+# the month, so this runs once a day from the 1st to the 20th and commits only when something changed: CPC
+# published something new, or a month ended (its forecast file is dropped, as the maps drop its button). A new
+# fetch or build time alone does not count. The push makes Cloudflare Pages redeploy.
 # If CPC changes its page so the outlook can't be parsed, build_enso_fcst.py stops without touching the
 # file and this run fails (GitHub emails the repo owner).
-# Only the two JSON files are committed, never the pages, so this can't collide with Dan's own deploys;
+# Only these data files are committed, never the pages, so this can't collide with Dan's own deploys;
 # the pages' "Data last updated" stamps catch up on his next ./deploy_extremewxorg.sh.
 # Run by hand any time: repo → Actions → "Refresh ENSO forecast" → Run workflow.
 name: Refresh ENSO forecast
 
 on:
   schedule:
-    - cron: "17 16 2-20 * *"     # 16:17 UTC on the 2nd–20th of each month
+    - cron: "17 16 1-20 * *"     # 16:17 UTC on the 1st–20th of each month
   workflow_dispatch:
 
 permissions:
@@ -40,6 +44,9 @@ jobs:
           python3 build_enso_roni.py data
           python3 build_enso_fcst.py data
 
+      - name: Write the forecast maps as data (enso/data/forecast/)
+        run: node enso/src/build_fcst_grids.js
+
       - name: Did CPC publish anything new?
         id: diff
         run: |
@@ -53,6 +60,11 @@ jobs:
               for k in drop: a.pop(k, None); b.pop(k, None)
               return a != b
           changed = load("enso/data/roni_fcst.json", ["fetched"]) or load("enso/data/roni.json", ["retrieved"])
+          # the forecast files: any added or removed, or any whose numbers changed (the build time does not count)
+          old = set(subprocess.run(["git", "ls-tree", "--name-only", "HEAD", "enso/data/forecast/"],
+                                   capture_output=True, text=True).stdout.split())
+          new = {"enso/data/forecast/" + f for f in os.listdir("enso/data/forecast")}
+          changed = changed or old != new or any(load(p, ["built"]) for p in sorted(new))
           print("ENSO data changed:", changed)
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
               f.write(f"changed={'true' if changed else 'false'}\n")
@@ -63,7 +75,7 @@ jobs:
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add enso/data/roni_fcst.json enso/data/roni.json
-          git commit -m "ENSO data: CPC RONI refresh $(date -u '+%Y-%m-%d')"
+          git add -A enso/data/roni_fcst.json enso/data/roni.json enso/data/forecast
+          git commit -m "ENSO data: CPC RONI and forecast-map data refresh $(date -u '+%Y-%m-%d')"
           git pull --rebase origin "${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"

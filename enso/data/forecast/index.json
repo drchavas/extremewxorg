@@ -1,0 +1,58 @@
+{
+ "source": "https://elninolanina.org/enso/ensofcst",
+ "el_nino_strength": {
+  "roni_djf": 2.2,
+  "basis": "NOAA CPC forecast, most likely value, issued 2026-12",
+  "enso_year": "2026-27",
+  "outlook": "https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso/roni/outlook/"
+ },
+ "units": {
+  "temperature": "°C, average over the period",
+  "precipitation": "mm/month (rain and snow as liquid water), average over the period; mm/month = mm/day × 30.44",
+  "snowfall": "mm/month of liquid water (roughly ×10 for fresh snow depth), average over the period; mm/month = mm/day × 30.44",
+  "change_pct": "% of normal, as the maps’ % view: precipitation divides by the normal or 0.1 mm/day, whichever is larger; snowfall is null where the normal is under 0.05 mm/day"
+ },
+ "grid": {
+  "box_deg": 2,
+  "note": "lat/lon are box centres (lon -180..180); land and nearby coast only; null = left blank on the map (no data, or too little snow)"
+ },
+ "method": "The numbers in the forecast maps at https://elninolanina.org/enso/ensofcst (metric view), computed by the same code. Per 2° box: ERA5 (ECMWF) values for each year since 1979, fitted against that year’s December-February Relative Oceanic Niño Index (one straight line for El Niño years, one for La Niña years, long-term trend removed), read at the strength above. \"normal\" = the average over all years; \"change\" = the fitted change (never taking precipitation or snow below zero); \"expected\" = normal + change. A guide from history, not a weather forecast for any particular day.",
+ "credit": "elninolanina.org (Prof Dan Chavas, Purdue University). ERA5: Copernicus Climate Change Service. RONI: NOAA CPC.",
+ "built": "2026-12-15T14:19Z",
+ "boxes": 10100,
+ "base_url": "https://elninolanina.org/enso/data/forecast/",
+ "files": [
+  {
+   "file": "2026-12.json",
+   "period": "December 2026"
+  },
+  {
+   "file": "2027-01.json",
+   "period": "January 2027"
+  },
+  {
+   "file": "2027-02.json",
+   "period": "February 2027"
+  },
+  {
+   "file": "2027-03.json",
+   "period": "March 2027"
+  },
+  {
+   "file": "2027-04.json",
+   "period": "April 2027"
+  },
+  {
+   "file": "2027-05.json",
+   "period": "May 2027"
+  },
+  {
+   "file": "2026-djf.json",
+   "period": "December 2026 – February 2027"
+  },
+  {
+   "file": "2026-mam.json",
+   "period": "March–May 2027"
+  }
+ ]
+}

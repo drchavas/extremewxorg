@@ -14,6 +14,7 @@ The maps are averages of past El Niño or La Niña years compared with all years
 
 - [roni_fcst.json](https://elninolanina.org/enso/data/roni_fcst.json): NOAA Climate Prediction Center's official Relative Oceanic Niño Index (RONI) outlook as JSON: `issued` (YYYY-MM), `fetched`, and `seasons`, each with a 3-month season `code` (e.g. DJF), its `center` month (YYYY-MM) and percentiles `q` (5, 15, 25, 50, 75, 85, 95; °C). Refreshed automatically after CPC's monthly update (second Thursday). Source: https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso/roni/outlook/
 - [roni.json](https://elninolanina.org/enso/data/roni.json): CPC's observed RONI, every 3-month season since 1950 (`v[i]` is the season centred on month `i % 12` of year `year0 + i // 12`).
+- [forecast/index.json](https://elninolanina.org/enso/data/forecast/index.json): the forecast maps as data. It lists one file per month and season still ahead in the current El Niño / La Niña year (e.g. `forecast/2026-12.json`, `forecast/2026-djf.json`), each with `lat`/`lon` (centres of the 10,100 2° boxes on land and nearby coast) and, for `temperature` (°C), `precipitation` and `snowfall` (mm/month of liquid water), arrays `normal`, `change`, `expected` (= normal + change) and, for precipitation and snowfall, `change_pct` (% of normal); null where the map is blank. Computed by the maps' own code (metric view), so the numbers match the maps box for box. Refreshed automatically with the outlook and at the start of each month.
 
 ## How the outlook is made
 
