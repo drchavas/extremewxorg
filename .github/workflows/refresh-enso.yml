@@ -61,9 +61,10 @@ jobs:
               return a != b
           changed = load("enso/data/roni_fcst.json", ["fetched"]) or load("enso/data/roni.json", ["retrieved"])
           # the forecast files: any added or removed, or any whose numbers changed (the build time does not count)
-          old = set(subprocess.run(["git", "ls-tree", "--name-only", "HEAD", "enso/data/forecast/"],
-                                   capture_output=True, text=True).stdout.split())
-          new = {"enso/data/forecast/" + f for f in os.listdir("enso/data/forecast")}
+          # (the JSON files only: README.md sits beside them)
+          old = {p for p in subprocess.run(["git", "ls-tree", "--name-only", "HEAD", "enso/data/forecast/"],
+                                           capture_output=True, text=True).stdout.split() if p.endswith(".json")}
+          new = {"enso/data/forecast/" + f for f in os.listdir("enso/data/forecast") if f.endswith(".json")}
           changed = changed or old != new or any(load(p, ["built"]) for p in sorted(new))
           print("ENSO data changed:", changed)
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:

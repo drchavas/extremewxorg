@@ -87,7 +87,8 @@ ctx.__OUT=out=>{
   if(!out){                                                         // no forecast: say so, drop the old files
     fs.mkdirSync(OUT,{recursive:true});
     for(const f of fs.readdirSync(OUT)) if(/^\d{4}-(\d{2}|djf|mam)\.json$/.test(f)) fs.unlinkSync(path.join(OUT,f));
-    fs.writeFileSync(path.join(OUT,'index.json'),JSON.stringify({source:'https://elninolanina.org/enso/ensofcst',files:[],
+    fs.writeFileSync(path.join(OUT,'index.json'),JSON.stringify({source:'https://elninolanina.org/enso/ensofcst',
+      readme:'https://elninolanina.org/enso/data/forecast/README.md',files:[],
       note:'No current El Niño / La Niña forecast (NOAA CPC\'s outlook has no December-February for this ENSO year yet).'},null,1)+'\n');
     console.log('no forecast periods: wrote an empty index'); return; }
   const land=landTiles(), T=out.fields.t2m, keepC=[];
@@ -128,7 +129,7 @@ ctx.__OUT=out=>{
   const live=new Set(files.map(f=>f.file).concat('index.json'));
   for(const f of fs.readdirSync(OUT)) if(/^\d{4}-(\d{2}|djf|mam)\.json$/.test(f)&&!live.has(f)) fs.unlinkSync(path.join(OUT,f));
   fs.writeFileSync(path.join(OUT,'index.json'),JSON.stringify({...common,boxes:lat.length,
-    base_url:'https://elninolanina.org/enso/data/forecast/',files},null,1)+'\n');
+    base_url:'https://elninolanina.org/enso/data/forecast/',readme:'https://elninolanina.org/enso/data/forecast/README.md',files},null,1)+'\n');
   console.log('wrote',files.length,'files,',lat.length,'boxes, RONI DJF',P0.x,'->',OUT);
 };
 vm.runInContext(js,ctx,{filename:'enso.js'});
