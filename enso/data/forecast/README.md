@@ -39,7 +39,7 @@ Every array has one value per box, in the same order as `lat` and `lon`.
 
 - **`lat`, `lon`**: the centre of each 2° × 2° box (about 200 km across), with longitude from −180 to 180.
   The boxes cover all land plus nearby coastal ocean: every box in a 10° tile that touches land. Open ocean is
-  not included.
+  not included, and near the South Pole the interior of Antarctica is only partly covered.
 - **`normal`**: the average for that month or season over 1979–2025 (47 El Niño / La Niña years, each June to
   May).
 - **`change`**: the expected difference from normal this year.
@@ -47,8 +47,9 @@ Every array has one value per box, in the same order as `lat` and `lon`.
 - **`change_pct`** (precipitation and snowfall only): `change` as a % of normal, as the maps' "Percentage"
   view shows it. For precipitation the denominator is the normal or 0.1 mm/day, whichever is larger. For
   snowfall it is `null` where the normal is under 0.05 mm/day.
-- **`null`**: the map leaves that box blank, for example snowfall where it almost never snows (normal under
-  0.01 mm/day).
+- **`null`**: the map leaves that box blank. This is common for snowfall: about 40% of boxes (39–46% depending on
+  the month) are `null` because it almost never snows there (normal under 0.01 mm/day). Code that reads the files
+  should expect `null` in any array.
 - **`el_nino_strength.roni_djf`**: the strength used, NOAA CPC's December–February Relative Oceanic Niño Index
   (°C). It is the observed value once CPC has it, otherwise the most likely (median) value of CPC's latest
   forecast. `basis` says which, and the issue month.
@@ -84,17 +85,44 @@ The files are rebuilt automatically after NOAA CPC's monthly ENSO outlook (issue
 month), when CPC's observed index updates, and at the start of each month. `built` gives the build time, and
 `el_nino_strength.basis` gives the CPC issue used.
 
+## Finding a location
+
+Each value covers a whole 2° box, about 200 km across, not a single point. A box can mix very different terrain:
+the boxes holding Los Angeles and Lima both show some snowfall, from the mountains inside them, though it
+practically never snows in either city.
+
+To read a place, take the box that **contains** it: the one whose centre is within 1° of the place in both
+latitude and longitude, with longitude compared across the date line. If no box contains it, the place is in open
+ocean (or in the uncovered part of Antarctica) and the files have no value for it. Taking the *nearest* box
+instead always returns something, even for a point in mid-ocean hundreds of kilometres from any box, and a simple
+squared-degree distance picks wrong boxes near the poles and the date line.
+
 ## Example (Python)
 
 ```python
 import json, urllib.request
 base = "https://elninolanina.org/enso/data/forecast/"
-idx = json.load(urllib.request.urlopen(base + "index.json"))
-d = json.load(urllib.request.urlopen(base + idx["files"][0]["file"]))
-# nearest box to Indianapolis (39.8 N, 86.2 W)
-i = min(range(len(d["lat"])), key=lambda k: (d["lat"][k] - 39.8) ** 2 + (d["lon"][k] + 86.2) ** 2)
+
+def get(name):  # send a User-Agent of your own: the site's firewall turns away Python's default one
+    req = urllib.request.Request(base + name, headers={"User-Agent": "enso-forecast-reader/1.0"})
+    return json.load(urllib.request.urlopen(req))
+
+def box(d, lat, lon):
+    """Index of the 2-degree box that contains (lat, lon), or None if the files have no box there."""
+    for i, (la, lo) in enumerate(zip(d["lat"], d["lon"])):
+        if abs(lat - la) <= 1 and abs((lon - lo + 180) % 360 - 180) <= 1:
+            return i
+    return None
+
+idx = get("index.json")
+d = get(idx["files"][0]["file"])
+i = box(d, 39.8, -86.2)                       # Indianapolis
 print(d["period"], d["temperature"]["change"][i], "°C,", d["precipitation"]["change_pct"][i], "% precipitation")
+# -> December 2026 2.92 °C, 21 % precipitation
+print(box(d, 35.0, -45.0))                    # mid-Atlantic -> None
 ```
+
+Python `requests`, `curl` and web browsers work without the User-Agent line.
 
 ## Credit
 
