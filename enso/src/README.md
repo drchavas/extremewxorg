@@ -29,11 +29,13 @@ box's own fit has p ≥ 0.05. It is a hand-written page (no template), `noindex`
   with the forecast page's settings (REG and FCST on, trend removed, count fields smoothed) and stores, per box and
   calendar month, the regression on the Dec–Feb RONI: climatology, the two slopes, and their p-values. Output:
   `enso/local/meta.json` (fields, grids, per-month color scales) and `enso/local/t/<lat>_<lon>.json` (10° tiles that
-  touch land, ~11 MB; since 2026-12-27 also small tiles holding only the boxes of small islands).
+  touch land, ~12 MB; since 2026-12-27 also partial tiles holding only the boxes with land at 1:10m: small islands, central Siberia).
 - **`landmask.js`** decides which boxes count as land, for both `build_local.js` and `build_fcst_grids.js` (the forecast
   data files in `enso/data/forecast/`), so the home page and the data files cover the same places: the 10° tiles that
-  touch the 1:110m outline, plus every 2° box holding land in `geo/admin1-10m.json.gz` and a short `ISLANDS` list of
-  remote islands that outline drops (Easter Island, Pitcairn, Tristan da Cunha, …). The page reads the fit at the Dec–Feb RONI of each month's ENSO year (observed, else CPC's
+  touch the 1:110m outline (land plus nearby coastal ocean), plus every 2° box holding any land in Natural Earth 1:10m
+  (land + minor islands), listed in `geo/landboxes_2deg.json`. That list is made once by **`build_landboxes.py`**
+  (needs shapely and the two Natural Earth v5.1.2 GeoJSON files; see its docstring) and committed; rerun it only if the
+  grid or the land source changes.The page reads the fit at the Dec–Feb RONI of each month's ENSO year (observed, else CPC's
   median from `data/roni_fcst.json`), so a new CPC outlook needs no rebuild; rerun the builder when the ENSO data change
   (and it is cheap to run monthly). Checked 2026-11-12: 61 box-month values at 9 places match the forecast map page to
   the stored 3 significant figures.

@@ -91,11 +91,11 @@ js+=`
 })().catch(e=>{ console.error(e); process.exitCode=1; });
 `;
 ctx.process=process;
-const {landTiles,islandBoxes}=require('./landmask.js');   // shared with build_fcst_grids.js
+const {landTiles,landBoxes}=require('./landmask.js');   // shared with build_fcst_grids.js
 ctx.__OUT=(meta,tiles)=>{
-  /* keep the tiles that touch land; elsewhere keep only the boxes on small islands (Dan 2026-12-27), so a search for
-     Tahiti or the Azores finds an outlook while the open ocean around them still has none */
-  const land=landTiles(ROOT), isl=islandBoxes(ROOT), grids={};
+  /* keep the tiles that touch land; elsewhere keep only the boxes holding land at 1:10m (Dan 2026-12-27), so a search for
+     Tahiti, the Azores or central Siberia finds an outlook while the open ocean around them still has none */
+  const land=landTiles(ROOT), isl=landBoxes(ROOT), grids={};
   for(const f of meta.fields) grids[f.k]=f.grid;
   for(const k of Object.keys(tiles)){ if(land.has(k)) continue;
     for(const [fk,boxes] of Object.entries(tiles[k])){ const g=grids[fk];

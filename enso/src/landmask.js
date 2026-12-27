@@ -1,9 +1,9 @@
 /* Which 2° boxes count as land, for the location page (build_local.js) and the forecast data files
    (build_fcst_grids.js), so the two always cover the same places. (Dan 2026-12-27)
      landTiles(ROOT)   -> Set of 10° tile keys 'lat10_lon10' (lon 0..360) that touch land in the 1:110m outline
-     islandBoxes(ROOT) -> {keep: Set of 2° box keys, key(lat, lon)}: boxes holding land in the 1:10m outline, plus
-                          remote islands that outline drops (ISLANDS)
-   A box is kept if its tile is in landTiles or its own key is in islandBoxes. */
+     landBoxes(ROOT)   -> {keep: Set of 2° box keys, key(lat, lon)}: boxes holding any land in Natural Earth 1:10m
+                          (geo/landboxes_2deg.json)
+   A box is kept if its tile is in landTiles (land plus the nearby coastal ocean) or its own key is in landBoxes. */
 const fs=require('fs'), path=require('path');
 /* tiles that touch land (any coastline vertex in the tile, grown by 2°, or the tile
    centre inside a land polygon) */
@@ -23,20 +23,15 @@ function landTiles(ROOT){
     if(polys.some(p=>inside(cx,cy,p[0])&&!p.slice(1).some(h=>inside(cx,cy,h)))) keep.add(la+'_'+lo); }
   return keep;
 }
-/* small islands (Dan 2026-12-27, from the independent test: the Azores, Cape Verde, Tahiti, Guam … had map values but no
-   file values): 2° boxes with any vertex of the 1:10m admin-1 outline (the file the maps draw borders with), plus
-   inhabited or notable islands that even its simplified outline drops. Keys 'r_k' on the maps' grid (row = floor((lat+90)/2),
-   column = floor((lon+180)/2)). */
-const ISLANDS=[[-27.11,-109.35,'Easter Island'],[-25.07,-130.10,'Pitcairn'],[-37.11,-12.28,'Tristan da Cunha'],
-  [70.98,-8.50,'Jan Mayen'],[-9.20,-171.85,'Tokelau'],[8.72,167.73,'Kwajalein'],[1.45,173.00,'Tarawa'],
-  [-23.12,-134.97,'Mangareva'],[-38.72,77.53,'Saint-Paul'],[18.80,-110.95,'Revillagigedo'],[27.09,142.19,'Bonin'],
-  [24.29,153.98,'Minamitori'],[-37.83,77.56,'Amsterdam Island'],[-40.32,-9.93,'Gough Island']];
-function islandBoxes(ROOT){
-  const zlib=require('zlib'), t=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT,'enso','geo','admin1-10m.json.gz'))).toString());
-  const [sx,sy]=t.transform.scale, [tx,ty]=t.transform.translate, key=(la,lo)=>Math.floor((la+90)/2)+'_'+Math.floor(((((lo+180)%360)+360)%360)/2);
-  const keep=new Set();
-  for(const a of t.arcs){ let x=0,y=0; for(const [dx,dy] of a){ x+=dx; y+=dy; keep.add(key(y*sy+ty,x*sx+tx)); } }
-  for(const [la,lo] of ISLANDS) keep.add(key(la,lo));
+/* 2° boxes holding any land in Natural Earth 1:10m (land + minor islands), precomputed by build_landboxes.py into
+   geo/landboxes_2deg.json (Dan 2026-12-27, after the second independent test: the 1:110m tile rule missed central
+   Siberia, whose tiles are far from any coast and whose polygon crosses the date line, and the simplified admin-1
+   outline missed ~100 small islands). Keys 'row_col' on the maps' grid: row = floor((lat+90)/2), col = floor((lon+180)/2). */
+function landBoxes(ROOT){
+  const L=JSON.parse(fs.readFileSync(path.join(ROOT,'enso','geo','landboxes_2deg.json'),'utf8'));
+  const key=(la,lo)=>Math.floor((la+90)/2)+'_'+Math.floor(((((lo+180)%360)+360)%360)/2), keep=new Set();
+  for(const [r,runs] of Object.entries(L.rows)) for(const [c0,c1] of runs) for(let c=c0;c<=c1;c++) keep.add(r+'_'+c);
+  if(keep.size!==L.boxes) throw new Error('landboxes_2deg.json: expected '+L.boxes+' boxes, read '+keep.size);
   return {keep,key};
 }
-module.exports={landTiles,islandBoxes,ISLANDS};
+module.exports={landTiles,landBoxes};

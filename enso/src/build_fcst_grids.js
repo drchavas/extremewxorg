@@ -10,8 +10,8 @@
 
    Output: enso/data/forecast/index.json and one file per month (YYYY-MM.json) and season (YYYY-djf.json,
    YYYY-mam.json; YYYY = the ENSO year, June start). Boxes: the 2° boxes in the 10° tiles that touch land (the
-   same set the location page keeps), plus every 2° box holding land in the finer 1:10m outline (small islands the
-   1:110m outline lacks, e.g. the Azores, Tahiti, Guam) and a short list of remote islands too small even for that. Older files in data/forecast/ are removed when their period is over. */
+   same set the location page keeps), plus every 2° box holding any land in Natural Earth 1:10m (small islands, inland
+   areas far from a coast; src/landmask.js). Older files in data/forecast/ are removed when their period is over. */
 const fs=require('fs'), path=require('path'), vm=require('vm');
 const SRC=__dirname, ROOT=path.resolve(SRC,'..','..'), OUT=path.join(SRC,'..','data','forecast');
 
@@ -64,7 +64,7 @@ js+=`
 })().catch(e=>{ console.error(e); process.exitCode=1; });
 `;
 ctx.process=process;
-const {landTiles,islandBoxes}=require('./landmask.js');   // shared with build_local.js
+const {landTiles,landBoxes}=require('./landmask.js');   // shared with build_local.js
 const NAME={t2m:'temperature',pr:'precipitation',sf:'snowfall'};
 const rnd=(v,n)=>v==null||!isFinite(v)?null:+(+v).toFixed(n);
 ctx.__OUT=out=>{
@@ -75,7 +75,7 @@ ctx.__OUT=out=>{
       readme:'https://elninolanina.org/enso/data/forecast/README.md',files:[],
       note:'No current El Niño / La Niña forecast (NOAA CPC\'s outlook has no December-February for this ENSO year yet).'},null,1)+'\n');
     console.log('no forecast periods: wrote an empty index'); return; }
-  const land=landTiles(ROOT), isl=islandBoxes(ROOT), T=out.fields.t2m, keepC=[];
+  const land=landTiles(ROOT), isl=landBoxes(ROOT), T=out.fields.t2m, keepC=[];
   for(const k of ['pr','sf']) if(out.fields[k].lat.length!==T.lat.length) throw new Error(k+' is on a different grid from t2m');
   for(let c=0;c<T.lat.length;c++){ const la=T.lat[c], lo=((T.lon[c]%360)+360)%360;
     if(land.has(Math.floor(la/10)*10+'_'+Math.floor(lo/10)*10)||isl.keep.has(isl.key(la,T.lon[c]))) keepC.push(c); }
