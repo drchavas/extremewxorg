@@ -1766,7 +1766,46 @@ function yearsWithData(win){
   for(const w of win){ const o=w.y*NC; for(let c=0;c<NC;c++) if(isFinite(X[o+c])){ n++; break; } }
   return n;
 }
+/* ---------------------------------------------- forecast page: download the data (Dan 2026-12-27)
+   The numbers behind the map, from the published files in data/forecast/ (built by src/build_fcst_grids.js from
+   this same code, so they match the map). CSV for spreadsheets, in the units on screen; or the JSON file itself. */
+const DLBASE=ENSO_BASE+'data/forecast/', DLVARS=[['t2m','temperature'],['pr','precipitation'],['sf','snowfall']];
+function dlSync(){
+  const bar=document.getElementById('dlBar'); if(!bar||!FCO||!S.fm) return;
+  const era=F().src==='era5', per=FCO.season?FCO.long:`${MFULL[FCO.m-1]} ${FCO.y}`;
+  document.getElementById('dlLab').textContent=`Download the numbers for ${per} (${usOn()?'U.S.':'metric'} units):`;
+  const one=document.getElementById('dlMap');
+  one.hidden=!era; one.textContent=era?`${isTemp()?'Temperature':isSnow()?'Snowfall':'Precipitation'} (CSV)`:'';
+  document.getElementById('dlNote').hidden=era;
+  const js=document.getElementById('dlJson'); js.href=DLBASE+S.fm+'.json'; js.setAttribute('download','elninolanina_forecast_'+S.fm+'.json');
+}
+function dlCSV(which,btn){
+  const key=S.fm, us=usOn(), s0=btn.textContent;
+  btn.disabled=true; btn.textContent='Preparing…';
+  fetch(DLBASE+key+'.json').then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }).then(d=>{
+    const vars=DLVARS.filter(v=>which==='all'||v[0]===which);
+    const conv=(name,x,isDiff)=>x==null?'':name==='temperature'?(us?(isDiff?x*1.8:x*1.8+32).toFixed(2):x.toFixed(2))
+                                                                :(us?(x/25.4).toFixed(3):x.toFixed(2));
+    const unit=name=>name==='temperature'?(us?'F':'C'):(us?'in_per_month':'mm_per_month');
+    const head=['lat','lon'];
+    for(const [,n] of vars){ for(const q of ['normal','change','expected']) head.push(`${n}_${q}_${unit(n)}`); if(n!=='temperature') head.push(`${n}_change_pct`); }
+    const rows=[head.join(',')];
+    for(let i=0;i<d.lat.length;i++){
+      const r=[d.lat[i],d.lon[i]];
+      for(const [,n] of vars){ const f=d[n];
+        r.push(conv(n,f.normal[i],false),conv(n,f.change[i],true),conv(n,f.expected[i],false));
+        if(n!=='temperature') r.push(f.change_pct[i]==null?'':f.change_pct[i]); }
+      rows.push(r.join(','));
+    }
+    const name=`elninolanina_forecast_${key}_${which==='all'?'all':vars[0][1]}_${us?'us':'metric'}.csv`;
+    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([rows.join('\r\n')+'\r\n'],{type:'text/csv'}));
+    a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000);
+    btn.textContent=s0;
+  }).catch(err=>{ console.error(err); btn.textContent='Download failed: try again'; setTimeout(()=>btn.textContent=s0,3000); })
+    .finally(()=>{ btn.disabled=false; });
+}
 function writeTitles(domD){
+  if(FCST) dlSync();
   const [a,b]=yearsSel(), f=F(), win=windowYears();
   const nE=win.filter(w=>w.c==='EN').length, nL=win.filter(w=>w.c==='LN').length;
   const grid=`${DS.grid.g}° box`;
@@ -2813,6 +2852,15 @@ function wire(){
     S.theme=S.theme==='dark'?'light':'dark';
     applyTheme(); addRefLayers(); STATS=null; refresh(); };
   { const pb=document.getElementById('pngBtn'); if(pb) pb.onclick=exportPNG; }
+  { const a=document.getElementById('dlMap'), b=document.getElementById('dlAll');
+    if(a) a.onclick=()=>dlCSV(S.f,a); if(b) b.onclick=()=>dlCSV('all',b);
+    const c=document.getElementById('dlCopy');
+    if(c) c.onclick=()=>{ const o=location.origin.includes('elninolanina')?location.origin:'https://elninolanina.org';
+      const t=`El Niño / La Niña forecast data from elninolanina.org (the numbers behind the forecast maps, free to reuse with credit).\n`+
+        `File list, updated monthly: ${o}/enso/data/forecast/index.json\n`+
+        `What every field means, units, how to find a location, and a Python example: ${o}/enso/data/forecast/README.md\n`;
+      const s0=c.textContent, done=ok=>{ c.textContent=ok?'Copied':'Copy failed'; setTimeout(()=>c.textContent=s0,ok?1500:3000); };
+      if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(()=>done(true),()=>done(false)); else done(false); }; }
   document.getElementById('linkBtn').onclick=function(){ writeHash(); const btn=this, s0=btn.textContent;
     const done=ok=>{ btn.textContent=ok?'Copied':'Copy failed: use the address bar'; setTimeout(()=>btn.textContent=s0,ok?1200:3000); };
     if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(location.href).then(()=>done(true),()=>{ try{ prompt('Copy this link:',location.href); }catch(e){} done(false); });

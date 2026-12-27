@@ -8,6 +8,9 @@ Start here: **https://elninolanina.org/enso/data/forecast/index.json**
 
 The files can be read from any website or script (CORS open) and are free to reuse with credit (see below).
 
+No code needed for a spreadsheet: on the forecast maps page, the buttons under the map download the month or
+season on screen as CSV, in U.S. or metric units.
+
 ## Files
 
 | File | What it covers |
