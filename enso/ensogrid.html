@@ -626,7 +626,7 @@
      <a href="https://www.cpc.ncep.noaa.gov/products/predictions/long_range/seasonal.php?lead=1" target="_blank" rel="noopener">CPC seasonal outlooks</a>,
      and for the El Ni&ntilde;o or La Ni&ntilde;a under way now, CPC&rsquo;s <a href="https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_advisory/ensodisc.shtml" target="_blank" rel="noopener">ENSO discussion</a>.
      <br><a href="#feedback" data-feedback>Send feedback</a> with bugs or requests. Have a dataset you think should be integrated here? <a href="mailto:dchavas@purdue.edu">Email me!</a></p>
-  <div class="hmeta" id="hmeta">&copy; 2026 <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Dan Chavas</a> (Purdue University) &middot; part of <a href="https://extremewx.org/">extremewx.org</a> &middot; supported by multiple grants from the <a href="https://www.nsf.gov/">National Science Foundation</a>, including <a href="https://midwestagrivoltaicsresilientcommunities.org/">Midwest Agrivoltaics for Resilient Communities</a> &middot; <span class="dataupd" id="dataupd">Data last updated 2026-12-27 19:31 UTC</span></div>
+  <div class="hmeta" id="hmeta">&copy; 2026 <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Dan Chavas</a> (Purdue University) &middot; part of <a href="https://extremewx.org/">extremewx.org</a> &middot; supported by multiple grants from the <a href="https://www.nsf.gov/">National Science Foundation</a>, including <a href="https://midwestagrivoltaicsresilientcommunities.org/">Midwest Agrivoltaics for Resilient Communities</a> &middot; <span class="dataupd" id="dataupd">Data last updated 2026-12-27 20:30 UTC</span></div>
 
 </header>
 
@@ -2624,7 +2624,9 @@ function dlCSV(which,btn){
                                                                 :(us?(x/25.4).toFixed(3):x.toFixed(2));
     const unit=name=>name==='temperature'?(us?'F':'C'):(us?'in_per_month':'mm_per_month');
     const head=['lat','lon'];
-    for(const [,n] of vars){ for(const q of ['normal','change','expected']) head.push(`${n}_${q}_${unit(n)}`); if(n!=='temperature') head.push(`${n}_change_pct`); }
+    /* snowfall is liquid water, about a tenth of the snow depth: say so in its column names */
+    const col=n=>n==='snowfall'?'snowfall_water_equiv':n;
+    for(const [,n] of vars){ for(const q of ['normal','change','expected']) head.push(`${col(n)}_${q}_${unit(n)}`); if(n!=='temperature') head.push(`${col(n)}_change_pct`); }
     const rows=[head.join(',')];
     for(let i=0;i<d.lat.length;i++){
       const r=[d.lat[i],d.lon[i]];

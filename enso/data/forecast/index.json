@@ -14,12 +14,12 @@
  },
  "grid": {
   "box_deg": 2,
-  "note": "lat/lon are box centres (lon -180..180); land and nearby coast only; null = left blank on the map (no data, or too little snow)"
+  "note": "lat/lon are box centres (lon -180..180); boxes on land, nearby coast and small islands (open ocean left out); a box holds a place when box lat-1 <= place lat < box lat+1, and the same for lon; null = left blank on the map (no data, or too little snow)"
  },
  "method": "The numbers in the forecast maps at https://elninolanina.org/enso/ensofcst (metric view), computed by the same code. Per 2° box: ERA5 (ECMWF) values for each year since 1979, fitted against that year’s December-February Relative Oceanic Niño Index (one straight line for El Niño years, one for La Niña years, long-term trend removed), read at the strength above. \"normal\" = the average over all years; \"change\" = the fitted change (never taking precipitation or snow below zero); \"expected\" = normal + change. A guide from history, not a weather forecast for any particular day.",
  "credit": "elninolanina.org (Prof Dan Chavas, Purdue University). ERA5: Copernicus Climate Change Service. RONI: NOAA CPC.",
- "built": "2026-12-17T13:55Z",
- "boxes": 10100,
+ "built": "2026-12-27T20:30Z",
+ "boxes": 10308,
  "base_url": "https://elninolanina.org/enso/data/forecast/",
  "readme": "https://elninolanina.org/enso/data/forecast/README.md",
  "files": [

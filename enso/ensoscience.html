@@ -625,7 +625,7 @@
 
 <header>
   <h1>El Ni&ntilde;o &amp; La Ni&ntilde;a Weather Effects: Science View</h1>
-  <div class="hmeta"><span class="dataupd" id="dataupd">Data last updated 2026-12-27 19:31 UTC</span> &middot; &copy; 2026 <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Prof Dan Chavas</a> (Purdue University) &middot; <a href="#about" data-about="about">About this page &darr;</a> &middot; <a href="#feedback" data-feedback>Send feedback</a> &middot; Part of <a href="https://extremewx.org/">extremewx.org</a></div>
+  <div class="hmeta"><span class="dataupd" id="dataupd">Data last updated 2026-12-27 20:30 UTC</span> &middot; &copy; 2026 <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Prof Dan Chavas</a> (Purdue University) &middot; <a href="#about" data-about="about">About this page &darr;</a> &middot; <a href="#feedback" data-feedback>Send feedback</a> &middot; Part of <a href="https://extremewx.org/">extremewx.org</a></div>
   <p>For NOAA&rsquo;s official U.S. outlook for the coming months, see the <a href="https://www.cpc.ncep.noaa.gov/products/predictions/long_range/seasonal.php?lead=1" target="_blank" rel="noopener">CPC seasonal outlooks</a>, and for the El Ni&ntilde;o or La Ni&ntilde;a under way now, CPC&rsquo;s <a href="https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_advisory/ensodisc.shtml" target="_blank" rel="noopener">ENSO discussion</a>.</p>
 
 </header>
@@ -858,7 +858,7 @@
     <h2 id="about-h">About this page</h2>
     <p>This page was developed by <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Prof Dan Chavas</a>, who leads the <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Climate and Extreme Weather Laboratory</a> in the <a href="https://www.eaps.purdue.edu/" target="_blank" rel="noopener">Department of Earth, Atmospheric, and Planetary Sciences</a> at <a href="https://www.purdue.edu/" target="_blank" rel="noopener">Purdue University</a>. It is supported by multiple grants from the <a href="https://www.nsf.gov/" target="_blank" rel="noopener">National Science Foundation</a>, including <a href="https://midwestagrivoltaicsresilientcommunities.org/" target="_blank" rel="noopener">Midwest Agrivoltaics for Resilient Communities</a>.</p>
     <p>Have a dataset you think should be integrated here? <a href="mailto:dchavas@purdue.edu">Email me!</a></p>
-    <p>Data files: the forecast maps are published as free JSON files (temperature, precipitation and snowfall for every 2&deg; land box, each month and season ahead), updated after each NOAA CPC outlook. <a href="/enso/data/forecast/README.md" target="_blank" rel="noopener">What&rsquo;s in them and how to use them</a>.</p>
+    <p>Data files: the forecast maps are published as free JSON files (temperature, precipitation and snowfall for every 2&deg; box on land, nearby coast and islands, each month and season ahead), updated after each NOAA CPC outlook. <a href="/enso/data/forecast/README.md" target="_blank" rel="noopener">What&rsquo;s in them and how to use them</a>.</p>
   </section>
 </div>
 
@@ -2653,7 +2653,9 @@ function dlCSV(which,btn){
                                                                 :(us?(x/25.4).toFixed(3):x.toFixed(2));
     const unit=name=>name==='temperature'?(us?'F':'C'):(us?'in_per_month':'mm_per_month');
     const head=['lat','lon'];
-    for(const [,n] of vars){ for(const q of ['normal','change','expected']) head.push(`${n}_${q}_${unit(n)}`); if(n!=='temperature') head.push(`${n}_change_pct`); }
+    /* snowfall is liquid water, about a tenth of the snow depth: say so in its column names */
+    const col=n=>n==='snowfall'?'snowfall_water_equiv':n;
+    for(const [,n] of vars){ for(const q of ['normal','change','expected']) head.push(`${col(n)}_${q}_${unit(n)}`); if(n!=='temperature') head.push(`${col(n)}_change_pct`); }
     const rows=[head.join(',')];
     for(let i=0;i<d.lat.length;i++){
       const r=[d.lat[i],d.lon[i]];

@@ -91,26 +91,18 @@ js+=`
 })().catch(e=>{ console.error(e); process.exitCode=1; });
 `;
 ctx.process=process;
-/* tiles that touch land: any coastline vertex in the tile (grown by one tile edge of 2°),
-   or the tile centre inside a land polygon */
-function landTiles(){
-  const t=JSON.parse(fs.readFileSync(path.join(ROOT,'enso','geo','countries-110m.json'),'utf8'));
-  const [sx,sy]=t.transform.scale, [tx,ty]=t.transform.translate;
-  const arcs=t.arcs.map(a=>{ let x=0,y=0; return a.map(([dx,dy])=>{ x+=dx; y+=dy; return [x*sx+tx,y*sy+ty]; }); });
-  const ring=ids=>{ const out=[]; for(const i of ids){ const a=i<0?arcs[~i].slice().reverse():arcs[i]; out.push(...(out.length?a.slice(1):a)); } return out; };
-  const polys=[]; for(const g of t.objects.land.geometries){
-    const P=g.type==='Polygon'?[g.arcs]:g.type==='MultiPolygon'?g.arcs:[]; for(const p of P) polys.push(p.map(ring)); }
-  const keep=new Set(), key=(la,lo)=>Math.floor(la/10)*10+'_'+Math.floor((((lo%360)+360)%360)/10)*10;
-  for(const p of polys) for(const r of p) for(const [lo,la] of r)
-    for(const dla of [-2,0,2]) for(const dlo of [-2,0,2]) if(Math.abs(la+dla)<90) keep.add(key(la+dla,lo+dlo));
-  const inside=(x,y,r)=>{ let c=false; for(let i=0,j=r.length-1;i<r.length;j=i++){ const [xi,yi]=r[i],[xj,yj]=r[j];
-    if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi) c=!c; } return c; };
-  for(let la=-90;la<90;la+=10) for(let lo=0;lo<360;lo+=10){ const cx=lo+5>180?lo+5-360:lo+5, cy=la+5;
-    if(polys.some(p=>inside(cx,cy,p[0])&&!p.slice(1).some(h=>inside(cx,cy,h)))) keep.add(la+'_'+lo); }
-  return keep;
-}
+const {landTiles,islandBoxes}=require('./landmask.js');   // shared with build_fcst_grids.js
 ctx.__OUT=(meta,tiles)=>{
-  const land=landTiles(); for(const k of Object.keys(tiles)) if(!land.has(k)) delete tiles[k];
+  /* keep the tiles that touch land; elsewhere keep only the boxes on small islands (Dan 2026-12-27), so a search for
+     Tahiti or the Azores finds an outlook while the open ocean around them still has none */
+  const land=landTiles(ROOT), isl=islandBoxes(ROOT), grids={};
+  for(const f of meta.fields) grids[f.k]=f.grid;
+  for(const k of Object.keys(tiles)){ if(land.has(k)) continue;
+    for(const [fk,boxes] of Object.entries(tiles[k])){ const g=grids[fk];
+      for(const id of Object.keys(boxes)){ const r=Math.floor(id/g.nlon), c=id%g.nlon;
+        if(!isl.keep.has(isl.key(g.lat0+(r+0.5)*g.g, g.lon0+(c+0.5)*g.g))) delete boxes[id]; }
+      if(!Object.keys(boxes).length) delete tiles[k][fk]; }
+    if(!Object.keys(tiles[k]).length) delete tiles[k]; }
   meta.tiles=Object.keys(tiles).sort();
   fs.mkdirSync(path.join(OUT,'t'),{recursive:true});
   fs.writeFileSync(path.join(OUT,'meta.json'),JSON.stringify(meta));

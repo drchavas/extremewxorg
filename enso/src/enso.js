@@ -1788,7 +1788,9 @@ function dlCSV(which,btn){
                                                                 :(us?(x/25.4).toFixed(3):x.toFixed(2));
     const unit=name=>name==='temperature'?(us?'F':'C'):(us?'in_per_month':'mm_per_month');
     const head=['lat','lon'];
-    for(const [,n] of vars){ for(const q of ['normal','change','expected']) head.push(`${n}_${q}_${unit(n)}`); if(n!=='temperature') head.push(`${n}_change_pct`); }
+    /* snowfall is liquid water, about a tenth of the snow depth: say so in its column names */
+    const col=n=>n==='snowfall'?'snowfall_water_equiv':n;
+    for(const [,n] of vars){ for(const q of ['normal','change','expected']) head.push(`${col(n)}_${q}_${unit(n)}`); if(n!=='temperature') head.push(`${col(n)}_change_pct`); }
     const rows=[head.join(',')];
     for(let i=0;i<d.lat.length;i++){
       const r=[d.lat[i],d.lon[i]];

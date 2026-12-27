@@ -28,10 +28,11 @@ what's there instead of guessing file names.
 
 ```
 {
+  "source": "https://elninolanina.org/enso/ensofcst",
   "period": "January 2027",
   "el_nino_strength": { "roni_djf": 2.2, "basis": "...", "enso_year": "2026-27", "outlook": "..." },
   "units": {...}, "grid": {...}, "method": "...", "credit": "...", "built": "2026-12-15T14:19Z",
-  "lat": [...], "lon": [...],                      // box centres, 10,100 boxes
+  "lat": [...], "lon": [...],                      // box centres, 10,308 boxes
   "temperature":   { "normal": [...], "change": [...], "expected": [...] },
   "precipitation": { "normal": [...], "change": [...], "expected": [...], "change_pct": [...] },
   "snowfall":      { "normal": [...], "change": [...], "expected": [...], "change_pct": [...] }
@@ -41,8 +42,11 @@ what's there instead of guessing file names.
 Every array has one value per box, in the same order as `lat` and `lon`.
 
 - **`lat`, `lon`**: the centre of each 2° × 2° box (about 200 km across), with longitude from −180 to 180.
-  The boxes cover all land plus nearby coastal ocean: every box in a 10° tile that touches land. Open ocean is
-  not included, and near the South Pole the interior of Antarctica is only partly covered.
+  The boxes cover land, nearby coastal ocean and small islands: every box in a 10° tile that touches land, plus
+  every box holding land in Natural Earth's 1:10m outline (islands such as the Azores, Tahiti or Guam) and a short
+  list of remote islands too small even for that (Easter Island, Pitcairn, Tristan da Cunha and others). Open
+  ocean is not included, and near the South Pole the interior of Antarctica is only partly covered. The maps
+  themselves cover the whole globe, so for any box here the file and the map agree.
 - **`normal`**: the average for that month or season over 1979–2025 (47 El Niño / La Niña years, each June to
   May).
 - **`change`**: the expected difference from normal this year.
@@ -94,8 +98,10 @@ Each value covers a whole 2° box, about 200 km across, not a single point. A bo
 the boxes holding Los Angeles and Lima both show some snowfall, from the mountains inside them, though it
 practically never snows in either city.
 
-To read a place, take the box that **contains** it: the one whose centre is within 1° of the place in both
-latitude and longitude, with longitude compared across the date line. If no box contains it, the place is in open
+To read a place, take the box that **contains** it, using the same rule as the maps: a box holds every place with
+`box lat − 1 ≤ lat < box lat + 1` and `box lon − 1 ≤ lon < box lon + 1`, with longitude compared across the date
+line. A place exactly on an edge (whole even degrees, such as 40° N, 86° W) belongs to the box to its north and
+east, as on the map. If no box contains it, the place is in open
 ocean (or in the uncovered part of Antarctica) and the files have no value for it. Taking the *nearest* box
 instead always returns something, even for a point in mid-ocean hundreds of kilometres from any box, and a simple
 squared-degree distance picks wrong boxes near the poles and the date line.
@@ -113,7 +119,7 @@ def get(name):  # send a User-Agent of your own: the site's firewall turns away 
 def box(d, lat, lon):
     """Index of the 2-degree box that contains (lat, lon), or None if the files have no box there."""
     for i, (la, lo) in enumerate(zip(d["lat"], d["lon"])):
-        if abs(lat - la) <= 1 and abs((lon - lo + 180) % 360 - 180) <= 1:
+        if -1 <= lat - la < 1 and -1 <= (lon - lo + 180) % 360 - 180 < 1:
             return i
     return None
 
@@ -121,7 +127,7 @@ idx = get("index.json")
 d = get(idx["files"][0]["file"])
 i = box(d, 39.8, -86.2)                       # Indianapolis
 print(d["period"], d["temperature"]["change"][i], "°C,", d["precipitation"]["change_pct"][i], "% precipitation")
-# -> December 2026 2.92 °C, 21 % precipitation
+# e.g. -> December 2026 2.92 °C, 21 % precipitation (the first file changes each month)
 print(box(d, 35.0, -45.0))                    # mid-Atlantic -> None
 ```
 

@@ -10,7 +10,8 @@
 
    Output: enso/data/forecast/index.json and one file per month (YYYY-MM.json) and season (YYYY-djf.json,
    YYYY-mam.json; YYYY = the ENSO year, June start). Boxes: the 2° boxes in the 10° tiles that touch land (the
-   same set the location page keeps). Older files in data/forecast/ are removed when their period is over. */
+   same set the location page keeps), plus every 2° box holding land in the finer 1:10m outline (small islands the
+   1:110m outline lacks, e.g. the Azores, Tahiti, Guam) and a short list of remote islands too small even for that. Older files in data/forecast/ are removed when their period is over. */
 const fs=require('fs'), path=require('path'), vm=require('vm');
 const SRC=__dirname, ROOT=path.resolve(SRC,'..','..'), OUT=path.join(SRC,'..','data','forecast');
 
@@ -63,24 +64,7 @@ js+=`
 })().catch(e=>{ console.error(e); process.exitCode=1; });
 `;
 ctx.process=process;
-/* tiles that touch land: the same rule as build_local.js (any coastline vertex in the tile, grown by 2°, or the tile
-   centre inside a land polygon) */
-function landTiles(){
-  const t=JSON.parse(fs.readFileSync(path.join(ROOT,'enso','geo','countries-110m.json'),'utf8'));
-  const [sx,sy]=t.transform.scale, [tx,ty]=t.transform.translate;
-  const arcs=t.arcs.map(a=>{ let x=0,y=0; return a.map(([dx,dy])=>{ x+=dx; y+=dy; return [x*sx+tx,y*sy+ty]; }); });
-  const ring=ids=>{ const out=[]; for(const i of ids){ const a=i<0?arcs[~i].slice().reverse():arcs[i]; out.push(...(out.length?a.slice(1):a)); } return out; };
-  const polys=[]; for(const g of t.objects.land.geometries){
-    const P=g.type==='Polygon'?[g.arcs]:g.type==='MultiPolygon'?g.arcs:[]; for(const p of P) polys.push(p.map(ring)); }
-  const keep=new Set(), key=(la,lo)=>Math.floor(la/10)*10+'_'+Math.floor((((lo%360)+360)%360)/10)*10;
-  for(const p of polys) for(const r of p) for(const [lo,la] of r)
-    for(const dla of [-2,0,2]) for(const dlo of [-2,0,2]) if(Math.abs(la+dla)<90) keep.add(key(la+dla,lo+dlo));
-  const inside=(x,y,r)=>{ let c=false; for(let i=0,j=r.length-1;i<r.length;j=i++){ const [xi,yi]=r[i],[xj,yj]=r[j];
-    if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi) c=!c; } return c; };
-  for(let la=-90;la<90;la+=10) for(let lo=0;lo<360;lo+=10){ const cx=lo+5>180?lo+5-360:lo+5, cy=la+5;
-    if(polys.some(p=>inside(cx,cy,p[0])&&!p.slice(1).some(h=>inside(cx,cy,h)))) keep.add(la+'_'+lo); }
-  return keep;
-}
+const {landTiles,islandBoxes}=require('./landmask.js');   // shared with build_local.js
 const NAME={t2m:'temperature',pr:'precipitation',sf:'snowfall'};
 const rnd=(v,n)=>v==null||!isFinite(v)?null:+(+v).toFixed(n);
 ctx.__OUT=out=>{
@@ -91,10 +75,10 @@ ctx.__OUT=out=>{
       readme:'https://elninolanina.org/enso/data/forecast/README.md',files:[],
       note:'No current El Niño / La Niña forecast (NOAA CPC\'s outlook has no December-February for this ENSO year yet).'},null,1)+'\n');
     console.log('no forecast periods: wrote an empty index'); return; }
-  const land=landTiles(), T=out.fields.t2m, keepC=[];
+  const land=landTiles(ROOT), isl=islandBoxes(ROOT), T=out.fields.t2m, keepC=[];
   for(const k of ['pr','sf']) if(out.fields[k].lat.length!==T.lat.length) throw new Error(k+' is on a different grid from t2m');
   for(let c=0;c<T.lat.length;c++){ const la=T.lat[c], lo=((T.lon[c]%360)+360)%360;
-    if(land.has(Math.floor(la/10)*10+'_'+Math.floor(lo/10)*10)) keepC.push(c); }
+    if(land.has(Math.floor(la/10)*10+'_'+Math.floor(lo/10)*10)||isl.keep.has(isl.key(la,T.lon[c]))) keepC.push(c); }
   const lat=keepC.map(c=>rnd(T.lat[c],2)), lon=keepC.map(c=>rnd(((T.lon[c]+180)%360+360)%360-180,2));
   const P0=out.periods[0], Y=P0.Y;
   const common={
@@ -106,7 +90,7 @@ ctx.__OUT=out=>{
       precipitation:'mm/month (rain and snow as liquid water), average over the period; mm/month = mm/day × '+out.mmmo,
       snowfall:'mm/month of liquid water (roughly ×10 for fresh snow depth), average over the period; mm/month = mm/day × '+out.mmmo,
       change_pct:'% of normal, as the maps’ % view: precipitation divides by the normal or 0.1 mm/day, whichever is larger; snowfall is null where the normal is under 0.05 mm/day'},
-    grid:{box_deg:T.grid.g,note:'lat/lon are box centres (lon -180..180); land and nearby coast only; null = left blank on the map (no data, or too little snow)'},
+    grid:{box_deg:T.grid.g,note:'lat/lon are box centres (lon -180..180); boxes on land, nearby coast and small islands (open ocean left out); a box holds a place when box lat-1 <= place lat < box lat+1, and the same for lon; null = left blank on the map (no data, or too little snow)'},
     method:'The numbers in the forecast maps at https://elninolanina.org/enso/ensofcst (metric view), computed by the same code. '+
       'Per 2° box: ERA5 (ECMWF) '+'values for each year since 1979, fitted against that year’s December-February Relative Oceanic Niño Index '+
       '(one straight line for El Niño years, one for La Niña years, long-term trend removed), read at the strength above. '+
